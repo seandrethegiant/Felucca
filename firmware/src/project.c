@@ -491,7 +491,7 @@ static int proj_engines_ok(const project_t *q)
 {
     uint32_t t;
     for (t = 0; t < NTRK; t++)
-        if (q->t[t].engine >= NENGINES)
+        if (q->t[t].engine >= NENGINES || eng_reserved(q->t[t].engine))
             return 0;
     return 1;
 }

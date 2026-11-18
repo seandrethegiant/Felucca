@@ -80,8 +80,14 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
 #endif
 #if FELUCCA_ADPCM
                                              "ADPCM",
+#elif FELUCCA_LADDER
+                                             "-",       /* 14: reserved for ADPCM */
+#endif
+#if FELUCCA_LADDER
+                                             "LADDER",
 #endif
 };
+_Static_assert(NELEM(N_ENGNAME) == NENGINES, "G_ENGSEL's names: one per engine (engines.c ENGINES[])");
 
 static const char *const N_SLOT[] = {"A", "B", "C", "D", 0};   /* G_SLOT 1..4 (F_INT: the names split its range) */
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}

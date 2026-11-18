@@ -1454,6 +1454,20 @@ static int test_categories(void)
         bad += check("favourites: ADPCM's in settings byte [15][13] (MIDI LEARN's row 14 untouched), kept with the settings", fok);
     }
 #endif
+#if FELUCCA_LADDER
+    {   /* LADDER (engine 15, no row of its own) keeps its favourites in SLICE's spare byte [13][31], through a round trip */
+        persist_t p;
+        uint8_t slice0 = favorites.factory[13][0];
+        int fok = favorite_set(ENGI_LADDER, 3, 1) && favorite_has(ENGI_LADDER, 3) && favorites.factory[13][31] == 0x08u &&
+                  !favorite_set(ENGI_LADDER, 8, 1) && !favorite_has(ENGI_LADDER, 9) && favorites.factory[13][0] == slice0;
+        settings_export(&p);
+        favorites.factory[13][31] = 0;
+        fok &= settings_import(&p, sizeof p) == 1 && favorite_has(ENGI_LADDER, 3) && !favorite_has(ENGI_LADDER, 2);
+        fok &= favorite_set(ENGI_LADDER, 3, 0) && !favorites.factory[13][31] && favorites.factory[13][0] == slice0;
+        fok &= !favorite_set(ENGI_ADPCM, 0, 1) == !FELUCCA_ADPCM;     /* (14 reserved without ADPCM: nothing to mark) */
+        bad += check("favourites: LADDER's in SLICE's spare byte [13][31] (SLICE's own untouched), kept with the settings", fok);
+    }
+#endif
     go_page(GR_BROWSE);
     select_engine(0);
     apply_preset(0);                                       /* ANALOG SAW LEAD */
@@ -4127,7 +4141,7 @@ static int test_quick_layers(void)
     }
     btn_up(B_EDIT); frame();
     bad += check("  the first 13 engines in PRESETS order have their white keys from F3 (ADPCM, the 14th, only with ENG; never DIGITAL)",
-                 ok && a == LY_INIT && LY_INIT == NENG_SHOWN - FELUCCA_ADPCM);
+                 ok && a == LY_INIT && LY_INIT == NENG_SHOWN - FELUCCA_ADPCM - FELUCCA_LADDER);
     set_engine_of(TSEL, 0);
     lay_combo(B_EDIT, white(eng_rank(3))); key_up(white(eng_rank(3))); frame();
     turn(EN_K2, 1);
@@ -5098,7 +5112,8 @@ static int test_fm6_charts(void)
 static int test_fm4_retired(void)
 {
     int bad = 0, ok = 1;
-    uint32_t i, k, e, total, seen = 0, all = ((1u << NENGINES) - 1u) & ~(1u << ENGI_DIGITAL);
+    uint32_t i, k, e, total, seen = 0,
+             all = ((1u << NENGINES) - 1u) & ~(1u << ENGI_DIGITAL) & ~(ENG_RESERVED_14 ? 1u << ENGI_ADPCM : 0u);
     int16_t p[P_COUNT];
     uint8_t v[FP_SIZE + 1u];
     ui_power_on();
@@ -5110,7 +5125,7 @@ static int test_fm4_retired(void)
         if (e < NENGINES)
             seen |= 1u << e;
     }
-    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u);
+    bad += check("PRESETS: the list holds every engine's presets but DIGITAL's", seen == all && NENG_SHOWN == NENGINES - 1u - ENG_RESERVED_14);
     go_page(GR_BROWSE);
     set_engine_of(TSEL, 0);
     for (i = 0, seen = 0; i < NENG_SHOWN; i++) {
@@ -5119,12 +5134,16 @@ static int test_fm4_retired(void)
     }
     bad += check("PRESETS KNOB 2: the engines in order, DIGITAL skipped, back to the first",
                  seen == all && TSEL->eng_req == 0u && eng_step(0, 1) == ENGI_FM6 && eng_step(ENGI_FM6, 1) == 2u &&
-                 eng_step(ENGI_FM6, -1) == 0u && eng_step(0, -1) == (FELUCCA_ADPCM ? ENGI_ADPCM : ENGI_DRUM));
+                 eng_step(ENGI_FM6, -1) == 0u &&
+                 eng_step(0, -1) == (FELUCCA_LADDER ? ENGI_LADDER : FELUCCA_ADPCM ? ENGI_ADPCM : ENGI_DRUM));
     {   /* the display order (engines.c ENGINE_ORDER): every engine one can pick once; the PRESETS list follows it */
         static const char *const ORDER[] = {"ANALOG", "FM6", "PHASE", "LOFI", "SAMPLE", "VOICE", "TRIO", "WHEEL", "GRAIN",
                                             "PHYS", "NOISE", "SLICE", "DRUM",
 #if FELUCCA_ADPCM
                                             "ADPCM",
+#endif
+#if FELUCCA_LADDER
+                                            "LADDER",
 #endif
         };
         uint32_t last = 0xFFu, r = 0, n = 0;

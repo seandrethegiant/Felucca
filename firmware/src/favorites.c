@@ -4,7 +4,8 @@
 /* Stable engine/preset references; fixed capacity independent of optional engines. Engines 0..13 have a row of
  * favourites each (a bit per factory preset); rows 14 and 15 hold the MIDI LEARN map (midi_learn.c) and settings
  * (settings_persist.c), so an engine from 14 on keeps its favourites in a settings byte of its own: ADPCM (1.8, 8
- * presets) in factory[15][13], a byte no firmware before it used (kept there as saved) */
+ * presets) in factory[15][13], a byte no firmware before it used (kept there as saved); LADDER (engine 15, 8 presets) in
+ * factory[13][31]: SLICE's row, whose presets (2) only ever use its byte 0, so no firmware has written byte 31 either */
 #define FAV_ENGINES 14u
 typedef struct {
     uint8_t factory[16][32]; /* engine 0..15, preset 0..255 */
@@ -21,6 +22,12 @@ static uint8_t *fav_bit(uint32_t engine, uint32_t preset, uint8_t *mask)   /* th
     if (engine == ENGI_ADPCM && preset < 8u) {
         *mask = (uint8_t)(1u << preset);
         return &favorites.factory[15][13];
+    }
+#endif
+#if FELUCCA_LADDER
+    if (engine == ENGI_LADDER && preset < 8u) {
+        *mask = (uint8_t)(1u << preset);
+        return &favorites.factory[13][31];
     }
 #endif
     return 0;

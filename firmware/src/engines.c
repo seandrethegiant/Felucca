@@ -48,6 +48,29 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #include "eng_adpcm.c"           /* ADPCM: BRR waves and an FIR echo, its DSP ported from snes_spc (adpcm_dsp.c, LGPL-2.1+) */
 #endif
 
+#if FELUCCA_LADDER
+#include "eng_ladder.c"          /* LADDER: three oscillators into a 4-pole transistor-ladder low-pass (MIT) */
+_Static_assert(NELEM(LADDER_PRESETS) <= 8, "LADDER's favourites are one byte (favorites.c): 8 presets at most");
+#if !FELUCCA_ADPCM
+/* engine 14 without ADPCM: a silent placeholder, never offered (eng_ok), so LADDER can keep its number 15 */
+static void reserved_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
+static void reserved_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    (void)t; (void)v; (void)out; (void)n; (void)m;
+}
+static const engine_t ENG_RESERVED = {
+    .name = "-",
+    .page_title = {"-", "-"},
+    .edit = {{"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0},
+             {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0},
+             {"-", F_INT, 0, 0, 0, 0, 0}, {"-", F_INT, 0, 0, 0, 0, 0}},
+    .note_on = reserved_note_on,
+    .render = reserved_render,
+    .knob = {P_E4, P_E5, P_E6, P_REL},
+};
+#endif
+#endif
+
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ENG_ANALOG,                 /* 0 */
@@ -72,6 +95,11 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
 #if FELUCCA_ADPCM
     &ENG_ADPCM,                  /* 14 (ENGI_ADPCM; FELUCCA_ADPCM=0 builds without it) */
+#elif FELUCCA_LADDER
+    &ENG_RESERVED,               /* 14: reserved for ADPCM (not in this build) */
+#endif
+#if FELUCCA_LADDER
+    &ENG_LADDER,                 /* 15 (ENGI_LADDER) */
 #endif
 };
 
@@ -136,11 +164,14 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_ADPCM
     14,                          /* ADPCM (1.8): last, so the EDIT layer's white keys keep the 13 above (ui_layer.c LY_ENG_KEYS) */
 #endif
+#if FELUCCA_LADDER
+    15,                          /* LADDER: after them too (PRESETS and its ENG knob reach it; the white keys stay as they are) */
+#endif
 };
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them
  * eng_vis(n), e's place among them eng_rank(e), the next / previous one eng_step(e, dir) (wraps) */
-static int eng_ok(uint32_t e) { return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL); }
+static int eng_ok(uint32_t e) { return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL) && !eng_reserved(e); }
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
 {

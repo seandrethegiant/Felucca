@@ -35,11 +35,21 @@
 #if FELUCCA_ADPCM && !FELUCCA_SLICE
 #error "FELUCCA_ADPCM needs FELUCCA_SLICE (ADPCM is engine 14, after SLICE)"
 #endif
-#define NENGINES (13 + FELUCCA_SLICE + FELUCCA_ADPCM)   /* SLICE (13), then ADPCM (14): the other engines keep their
-                                                         * numbers */
+#ifndef FELUCCA_LADDER
+#define FELUCCA_LADDER 1         /* the LADDER engine (eng_ladder.c), engine 15: three oscillators into a 4-pole ladder */
+#endif
+#if FELUCCA_LADDER && !FELUCCA_SLICE
+#error "FELUCCA_LADDER needs FELUCCA_SLICE (LADDER is engine 15, after SLICE and ADPCM's 14)"
+#endif
+/* SLICE (13), then ADPCM (14), then LADDER (15): the other engines keep their numbers. With LADDER and no ADPCM,
+ * 14 stays reserved (engines.c ENG_RESERVED: never offered, a stored 14 is refused as a build without ADPCM always did) */
+#define NENGINES (FELUCCA_LADDER ? 16 : 13 + FELUCCA_SLICE + FELUCCA_ADPCM)
 #define ENGI_ADPCM 14u
+#define ENGI_LADDER 15u
+#define ENG_RESERVED_14 (FELUCCA_LADDER && !FELUCCA_ADPCM)   /* 14 a placeholder in this build */
+static inline int eng_reserved(unsigned e) { return ENG_RESERVED_14 && e == ENGI_ADPCM; }
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (NENGINES - !FELUCCA_FM4)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (NENGINES - !FELUCCA_FM4 - ENG_RESERVED_14)   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 
