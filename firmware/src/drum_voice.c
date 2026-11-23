@@ -57,6 +57,13 @@
  *   TIGHT  short and dry: 55's kick, 66's bright snare, 80's clap, 55's hats, 55's tom, 66's high rim, 80's bell
  *   PERC   a percussion kit: 10's kick, 77's snare and claps, 66's hats, 66's conga on TOM, 77's claves on RIM, 66's
  *          two-sine bell
+ * Two more after them (a fork's, the FM-1 groovebox), new numbers on the same runs (data only):
+ *   70     after the early-'90s digital rhythm composers of Chicago juke and footwork: a short punchy kick with a
+ *          click and some drive, a hard bright snare with a metallic crack, tight claps, short bright pulse hats,
+ *          an electronic tom bent down, a metallic rim, a cowbell of two squares
+ *   DMX    after the early-'80s sampled drum machines of hip hop: a thumping 58 Hz kick with a beater click and
+ *          crunch, a snare with a real shell's body and a long noise tail, thick claps, noisy sampled-sounding hats,
+ *          a deep tom with its stick, a driven rimshot, a crash cymbal on BELL
  * Parameters per lane (dv_param_t): TUNE (1/16 semitone from the designed pitch, held in the voice's
  * range), DECAY, TONE, extra, LEVEL, accent, 0..127 each; the designed sound is at DV_DEF's values.
  * Accent adds up to 4 dB, a little more on the transient (click, spike, the claps). At LEVEL 100 the
@@ -76,7 +83,7 @@ enum {
 };
 /* a lane of a model kit as a type: the kit (1..DV_NKIT) in the high 4 bits, the lane in the low 3 (Felucca's own
  * types: 0 above). Its run (the DVT_* it plays through) is the kit's (DV_KIT) */
-#define DV_NKIT 8                                        /* (1.5.6, #216: DEEP TIGHT PERC after 77) */
+#define DV_NKIT 10                                       /* (1.5.6, #216: DEEP TIGHT PERC after 77; then 70 DMX) */
 #define DV_KITOF(t) ((uint32_t)(t) >> 4)
 #define DV_KTYPE(kit, lane) ((uint8_t)(((kit) << 4) | (lane)))
 
@@ -187,7 +194,7 @@ typedef struct {
     int16_t v[13];
 } dv_kit_t;
 /* the accent per kit: + (x / 16384) per accent step (75: +4 dB at full, as Felucca's own) */
-static const uint8_t DV_KIT_ACC[DV_NKIT] = {120, 45, 100, 40, 40, 80, 60, 70};
+static const uint8_t DV_KIT_ACC[DV_NKIT] = {120, 45, 100, 40, 40, 80, 60, 70, 90, 70};
 static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
     {   /* 80 */
         /* deep sine, a small drop, long decay */
@@ -329,6 +336,42 @@ static const dv_kit_t DV_KIT[DV_NKIT][DV_NLANE] = {
         {DVT_CLAVE, 32, 1568, 149, 2131, {84, 28000, 10000, 6348, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
         /* 66's bell: sines 830 / 613 Hz */
         {DVT_RIM, 40, 1280, 60, 3629, {-84, 30000, 7500, 4096, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+    },
+    {   /* 70 */
+        /* 52 Hz dropped from a high sweep, a click at 900 Hz, some drive, tau 70 ms */
+        {DVT_PUNCH, 60, 512, 190, 3234, {140, 90, 200, 800, 0, 1300, 3500, 6000, 0, 0, 0, 0, 0}},
+        /* shells 230 / 340 Hz, noise at 6.5 kHz, a hard metallic crack, tau 45 ms */
+        {DVT_SNARE, 40, 924, 190, 5500, {120, 40, 60, 60, 14000, 9000, 1850, 8192, 25, 26000, 30000, 20000, 1828}},
+        /* band 1.4 kHz, 4 teeth 7 ms apart, a short tail */
+        {DVT_CLAP, 48, 1425, 150, 10385, {0, 5120, 1750, 4000, 3000, 30000, 40, 300, 4, 0, 0, 0, 0}},
+        /* six bright pulses (77's cluster), tight: tau 15 ms */
+        {DVT_HATC, 45, 1690, 56, 3574, {1909, 6000, 1950, 2042, 5000, 26000, 4000, 3, 5, 0, 0, 0, 0}},
+        /* tau 180 ms */
+        {DVT_HATO, 63, 1690, 455, 1557, {1909, 6000, 1950, 2042, 5000, 26000, 4000, 3, 5, 0, 0, 0, 0}},
+        /* an electronic tom 160 Hz bent well down, tau 150 ms */
+        {DVT_TOM, 53, 824, 470, 2600, {60, 60, 1500, 800, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        /* 600 + 1880 Hz, driven: a metallic rim */
+        {DVT_RIM, 32, 1190, 12, 5600, {380, 24000, 24000, 20000, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        /* a cowbell: squares 562 / 830 Hz, band near 900 Hz, the squares a little raw */
+        {DVT_BELL, 50, 1172, 220, 2613, {109, 140, 3000, 26000, 35, 4000, 0, 0, 0, 0, 0, 0, 0}},
+    },
+    {   /* DMX */
+        /* 58 Hz with a beater click and crunch, tau 90 ms */
+        {DVT_PUNCH, 60, 543, 243, 2845, {110, 120, 0, 1200, 0, 1300, 3000, 7000, 0, 0, 0, 0, 0}},
+        /* shells 190 / 304 Hz with body, noise at 5 kHz, a long tail: tau 80 ms */
+        {DVT_SNARE, 40, 871, 330, 2877, {154, 60, 100, 80, 16000, 14000, 1777, 6827, 30, 20000, 30000, 0, 1828}},
+        /* band 1.2 kHz, 4 thick claps 8.6 ms apart, a tail */
+        {DVT_CLAP, 48, 1382, 250, 10575, {0, 5500, 1700, 3000, 6000, 30000, 45, 380, 4, 0, 0, 0, 0}},
+        /* mostly noise over a high cluster (55's): a sampled hat, tau 35 ms */
+        {DVT_HATC, 45, 1909, 130, 1182, {1940, 2048, 1870, 2042, 6000, 12000, 22000, 3, 3, 0, 0, 0, 0}},
+        /* tau 0.3 s */
+        {DVT_HATO, 63, 1909, 760, 704, {1940, 2048, 1870, 2042, 6000, 12000, 22000, 3, 3, 0, 0, 0, 0}},
+        /* a deep tom 110 Hz with its stick, tau 200 ms */
+        {DVT_TOM, 53, 720, 630, 2328, {30, 150, 1523, 1500, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        /* a rimshot: 520 + 1700 Hz, hard driven */
+        {DVT_RIM, 32, 1150, 15, 4901, {328, 22000, 18000, 24576, 0, 0, 0, 0, 0, 0, 0, 0, 0}},
+        /* a crash: the inharmonic cluster plus noise, 50 ms strike + 0.8 s ring */
+        {DVT_CYM, 53, 1078, 2500, 9864, {1766, 3413, 1729, 3413, 18000, 18000, 50, 16000, 12000, 1, 0, 0, 0}},
     },
 };
 
