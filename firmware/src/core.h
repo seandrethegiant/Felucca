@@ -41,11 +41,18 @@
 #if FELUCCA_LADDER && !FELUCCA_SLICE
 #error "FELUCCA_LADDER needs FELUCCA_SLICE (LADDER is engine 15, after SLICE and ADPCM's 14)"
 #endif
+#ifndef FELUCCA_P5
+#define FELUCCA_P5 FELUCCA_LADDER   /* the P5 engine (eng_p5.c), engine 16: two oscillators, poly-mod, LADDER's filter */
+#endif
+#if FELUCCA_P5 && !FELUCCA_LADDER
+#error "FELUCCA_P5 needs FELUCCA_LADDER (its filter, and engine 15 before it)"
+#endif
 /* SLICE (13), then ADPCM (14), then LADDER (15): the other engines keep their numbers. With LADDER and no ADPCM,
  * 14 stays reserved (engines.c ENG_RESERVED: never offered, a stored 14 is refused as a build without ADPCM always did) */
-#define NENGINES (FELUCCA_LADDER ? 16 : 13 + FELUCCA_SLICE + FELUCCA_ADPCM)
+#define NENGINES (FELUCCA_P5 ? 17 : FELUCCA_LADDER ? 16 : 13 + FELUCCA_SLICE + FELUCCA_ADPCM)
 #define ENGI_ADPCM 14u
 #define ENGI_LADDER 15u
+#define ENGI_P5 16u
 #define ENG_RESERVED_14 (FELUCCA_LADDER && !FELUCCA_ADPCM)   /* 14 a placeholder in this build */
 static inline int eng_reserved(unsigned e) { return ENG_RESERVED_14 && e == ENGI_ADPCM; }
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */

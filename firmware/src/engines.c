@@ -51,6 +51,10 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #if FELUCCA_LADDER
 #include "eng_ladder.c"          /* LADDER: three oscillators into a 4-pole transistor-ladder low-pass (MIT) */
 _Static_assert(NELEM(LADDER_PRESETS) <= 8, "LADDER's favourites are one byte (favorites.c): 8 presets at most");
+#if FELUCCA_P5
+#include "eng_p5.c"              /* P5: two oscillators, poly-mod, LADDER's 4-pole filter (MIT) */
+_Static_assert(NELEM(P5_PRESETS) <= 8, "P5's favourites are one byte (favorites.c): 8 presets at most");
+#endif
 #if !FELUCCA_ADPCM
 /* engine 14 without ADPCM: a silent placeholder, never offered (eng_ok), so LADDER can keep its number 15 */
 static void reserved_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
@@ -100,6 +104,9 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
 #if FELUCCA_LADDER
     &ENG_LADDER,                 /* 15 (ENGI_LADDER) */
+#endif
+#if FELUCCA_P5
+    &ENG_P5,                     /* 16 (ENGI_P5) */
 #endif
 };
 
@@ -166,6 +173,9 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #endif
 #if FELUCCA_LADDER
     15,                          /* LADDER: after them too (PRESETS and its ENG knob reach it; the white keys stay as they are) */
+#endif
+#if FELUCCA_P5
+    16,                          /* P5: after LADDER */
 #endif
 };
 

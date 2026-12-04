@@ -60,4 +60,5 @@ rev_side_mix 8
 track_insert 0
 ins_drive 166
 ins_swept 228
-ladder_render 912
+ladder_render 820
+p5_render 597

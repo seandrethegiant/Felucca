@@ -30,6 +30,12 @@ static uint8_t *fav_bit(uint32_t engine, uint32_t preset, uint8_t *mask)   /* th
         return &favorites.factory[13][31];
     }
 #endif
+#if FELUCCA_P5
+    if (engine == ENGI_P5 && preset < 8u) {          /* P5 (engine 16, 8 presets): SLICE's byte 30, unused as 31 */
+        *mask = (uint8_t)(1u << preset);
+        return &favorites.factory[13][30];
+    }
+#endif
     return 0;
 }
 static int favorite_has(uint32_t engine, uint32_t preset)

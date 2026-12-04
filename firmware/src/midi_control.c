@@ -233,6 +233,9 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
 #if FELUCCA_LADDER
     0x56,                                             /* LADDER CUT RES */
 #endif
+#if FELUCCA_P5
+    0x56,                                             /* P5 CUT RES */
+#endif
 };
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)

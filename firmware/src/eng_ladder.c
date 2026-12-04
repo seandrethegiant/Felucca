@@ -47,11 +47,55 @@ static inline int32_t ladder_lim(int32_t x) { return clamp(x, -LADDER_LIM, LADDE
 static inline int32_t mulq30(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b + (1 << 29)) >> 30); }
 
 /* one stage of the ladder (a TPT one-pole): input u and state s both signal << 8, G Q30 */
-static inline int32_t ladder_stage(int32_t u, int32_t *s, int32_t G)
+static inline __attribute__((always_inline)) int32_t ladder_stage(int32_t u, int32_t *s, int32_t G)
 {
     int32_t v = mulq30(u - *s, G), y = v + *s;
     *s = ladder_lim(y + v);
     return y;
+}
+
+/* The filter, shared with P5 (eng_p5.c): coefficients once a block from a cutoff (0..127 << 8) and RES (0..127), then
+ * one sample at a time. x in: the mix at the filter's level, signal << 8 (with comp applied); out: signal units. */
+typedef struct {
+    int32_t G, B, G4, c1, c2, c3, k, inv, comp;
+} ladder_coef_t;
+
+static void ladder_coefs(int32_t cut, int32_t res, ladder_coef_t *c)
+{
+    int32_t ci = cut >> 8, g = SVF_G[ci];
+    if (ci < 127)
+        g += ((SVF_G[ci + 1] - g) * (cut & 255)) >> 8;        /* g = tan(pi fc / FS), Q12 */
+    /* the one-pole gain G = g / (1 + g) in Q30, in two 32-bit divisions (no 64-bit division) */
+    uint32_t dg = 4096u + (uint32_t)g, q = ((uint32_t)g << 16) / dg, r = ((uint32_t)g << 16) - q * dg;
+    int32_t G = (int32_t)((q << 14) + ((r << 14) / dg));
+    int32_t B = (1 << 30) - G;                                /* 1 / (1 + g) */
+    int32_t G2 = mulq30(G, G), G3 = mulq30(G2, G), G4 = mulq30(G3, G);
+    int32_t k = res * 17000 / 127;                            /* feedback, Q12: 0 .. ~4.15 (oscillates past 4) */
+    int32_t den = 32768 + (int32_t)(((int64_t)k * G4) >> 27); /* 1 + k G^4, Q15 */
+    c->G = G;
+    c->B = B;
+    c->G4 = G4;
+    c->c1 = mulq30(G3, B);
+    c->c2 = mulq30(G2, B);
+    c->c3 = mulq30(G, B);
+    c->k = k;
+    c->inv = (int32_t)((1u << 30) / (uint32_t)den) << 15;    /* 1 / (1 + k G^4), Q30 */
+    c->comp = 4096 + (k >> 1);                                /* bass make-up: up to ~3x at full RES, Q12 */
+}
+
+static inline __attribute__((always_inline)) int32_t ladder_tick(int32_t x, int32_t *s, const ladder_coef_t *c)
+{
+    /* zero-delay feedback: the ladder's output this sample (signal << 8), then the input with its feedback */
+    int32_t y4 = (int32_t)(((int64_t)c->G4 * x + (int64_t)c->c1 * s[0] + (int64_t)c->c2 * s[1] +
+                            (int64_t)c->c3 * s[2] + (int64_t)c->B * s[3] + (1 << 29)) >> 30);
+    int32_t u, y;
+    y4 = mulq30(y4, c->inv);
+    u = x - (int32_t)(((int64_t)c->k * y4) >> 12);            /* k Q12; both << 8 */
+    u = softclip(clamp(u >> 8, -98304, 98304));               /* the feedback's tanh: about linear below half scale */
+    y = ladder_stage(shl(u, 8), &s[0], c->G);
+    y = ladder_stage(y, &s[1], c->G);
+    y = ladder_stage(y, &s[2], c->G);
+    return (ladder_stage(y, &s[3], c->G) + 128) >> 8;
 }
 
 static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -73,26 +117,15 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 
     /* cutoff: the knob, the host's modulation (ENV -> FILTER, LFO), half keyboard tracking from C3 */
     int32_t cut = clamp((p[P_E4] << 8) + m->cutoff + ((v->pitch16 - 60 * 16) * 9), 0, 127 << 8);
-    int32_t ci = cut >> 8, g = SVF_G[ci];
-    if (ci < 127)
-        g += ((SVF_G[ci + 1] - g) * (cut & 255)) >> 8;        /* g = tan(pi fc / FS), Q12 */
-    /* the one-pole gain G = g / (1 + g) in Q30, in two 32-bit divisions (no 64-bit division) */
-    uint32_t dg = 4096u + (uint32_t)g, q = ((uint32_t)g << 16) / dg, r = ((uint32_t)g << 16) - q * dg;
-    int32_t G = (int32_t)((q << 14) + ((r << 14) / dg));
-    int32_t B = (1 << 30) - G;                                /* 1 / (1 + g) */
-    int32_t G2 = mulq30(G, G), G3 = mulq30(G2, G), G4 = mulq30(G3, G);
-    int32_t c1 = mulq30(G3, B), c2 = mulq30(G2, B), c3 = mulq30(G, B);
-    int32_t k = res * 17000 / 127;                            /* feedback, Q12: 0 .. ~4.15 (oscillates past 4) */
-    int32_t den = 32768 + (int32_t)(((int64_t)k * G4) >> 27); /* 1 + k G^4, Q15 */
-    int32_t inv = (int32_t)((1u << 30) / (uint32_t)den) << 15;  /* its reciprocal, Q30 */
-    int32_t comp = 4096 + (k >> 1);                           /* bass make-up: up to ~3x at full RES, Q12 */
+    ladder_coef_t lc;
+    ladder_coefs(cut, res, &lc);
 
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
-    int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3], nst = v->s[4];
+    int32_t st[4] = {v->s[0], v->s[1], v->s[2], v->s[3]}, nst = v->s[4];
 
     for (i = 0; i < n; i++) {
         int32_t a = ladder_wave(w1, ph0, inc1), b = ladder_wave(w2, ph1, inc2), c = ladder_wave(w3, ph2, inc3);
-        int32_t x, y4, u, y;
+        int32_t x, y;
         ph0 += inc1;
         ph1 += inc2;
         ph2 += inc3;
@@ -101,29 +134,18 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
             x += mulq15((int32_t)(noise32(&nst) >> 17) - 16384, nz);
         if (drv)
             x = softclip((x * (dgain >> 4)) >> 8);            /* the mixer overload (x stays well under 2^23) */
-        x = (x * comp) >> 6;                                  /* to the filter's level (1/4) with the make-up gain, << 8 */
-
-        /* zero-delay feedback: the ladder's output this sample (signal << 8), then the input with its feedback */
-        y4 = (int32_t)(((int64_t)G4 * x + (int64_t)c1 * s1 + (int64_t)c2 * s2 + (int64_t)c3 * s3
-                        + (int64_t)B * s4 + (1 << 29)) >> 30);
-        y4 = mulq30(y4, inv);
-        u = x - (int32_t)(((int64_t)k * y4) >> 12);           /* k Q12; both << 8 */
-        u = softclip(clamp(u >> 8, -98304, 98304));           /* the feedback's tanh: about linear below half scale */
-
-        y = ladder_stage(shl(u, 8), &s1, G);
-        y = ladder_stage(y, &s2, G);
-        y = ladder_stage(y, &s3, G);
-        y = (ladder_stage(y, &s4, G) + 128) >> 8;
+        x = (x * lc.comp) >> 6;                               /* to the filter's level (1/4) with the make-up gain, << 8 */
+        y = ladder_tick(x, st, &lc);
 
         out[i] += voice_amp(soft_knee(y, 16000) * 2, m, i) * 2;
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
     v->ph[2] = ph2;
-    v->s[0] = s1;
-    v->s[1] = s2;
-    v->s[2] = s3;
-    v->s[3] = s4;
+    v->s[0] = st[0];
+    v->s[1] = st[1];
+    v->s[2] = st[2];
+    v->s[3] = st[3];
     v->s[4] = nst;
 }
 

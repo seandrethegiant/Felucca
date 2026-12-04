@@ -86,6 +86,9 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
 #if FELUCCA_LADDER
                                              "LADDER",
 #endif
+#if FELUCCA_P5
+                                             "P5",
+#endif
 };
 _Static_assert(NELEM(N_ENGNAME) == NENGINES, "G_ENGSEL's names: one per engine (engines.c ENGINES[])");
 
