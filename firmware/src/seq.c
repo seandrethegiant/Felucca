@@ -1272,12 +1272,22 @@ static void seq_tick(track_t *t, uint32_t n)
 static uint8_t midi_route;                 /* the G_ROUTE events_block last saw (a change to a block: midi_route_block;
                                             * MIDI_ROUTE_AGAIN: TRACK's channels changed, the same again) */
 #define MIDI_ROUTE_AGAIN 0xFFu
+/* MENU > MIDI > KEYS CHANNEL: 0 OFF, 1..16 the channel that always plays the selected track (a setting of the rig, kept
+ * in the settings record: settings_persist.c, favorites.factory[13][29]). With MIDI IN TRACK a track's own channel comes
+ * first, then KEYS, then OMNI; with a block (CH1-4 ..) KEYS is heard when it is outside the block. A note keeps the track
+ * it started on (midi_notes), so a new selection never strands a held note */
+#define MIDI_KEYS 1
+static uint8_t midi_keys;
+static void midi_keys_set(uint32_t v) { midi_keys = (uint8_t)(v <= 16u ? v : 0u); }
 static int32_t midi_slot(uint32_t ch)      /* the track channel ch plays, -1 none (and with SEL) */
 {
     int32_t b = midi_base(), omni = -1;
     uint32_t i;
-    if (b != -2)
-        return b >= 0 && ch - (uint32_t)b < NPART ? (int32_t)(ch - (uint32_t)b) : -1;
+    if (b != -2) {
+        if (b >= 0 && ch - (uint32_t)b < NPART)
+            return (int32_t)(ch - (uint32_t)b);
+        return b >= 0 && midi_keys && ch == midi_keys - 1u ? (int32_t)song.sel : -1;
+    }
     for (i = 0; i < NPART; i++) {
         uint32_t c = mch_get(i);
         if (c == ch)
@@ -1285,6 +1295,8 @@ static int32_t midi_slot(uint32_t ch)      /* the track channel ch plays, -1 non
         if (c == MCH_OMNI && omni < 0)
             omni = (int32_t)i;
     }
+    if (midi_keys && ch == midi_keys - 1u)
+        return (int32_t)song.sel;
     return omni;
 }
 static int midi_in_block(uint32_t ch) { return midi_slot(ch) >= 0; }   /* ch is heard by a track (never with SEL) */

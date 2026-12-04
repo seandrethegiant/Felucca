@@ -78,6 +78,11 @@ static int settings_import(persist_t *p, int n)
 #ifdef FELUCCA_FAVORITES
     memcpy(&favorites, &p->favorites, sizeof favorites);
     favorites.filter = favorites.filter == 1u;
+    if (favorites.factory[13][29] > 16u)           /* KEYS CHANNEL (seq.c midi_keys): unknown = OFF */
+        favorites.factory[13][29] = 0;
+#ifdef MIDI_KEYS
+    midi_keys_set(favorites.factory[13][29]);
+#endif
 #if defined(FM4_NPRESETS) && !FELUCCA_FM4
     {   /* DIGITAL's starred presets (engine 1, retired) -> the FM6 presets that cover them (fm4_convert.c) */
         uint32_t k;
@@ -109,6 +114,9 @@ static void settings_export(persist_t *p)
     p->panel = panel;
     p->bold = hold_to_stored(p->bold, settings_hold);
 #ifdef FELUCCA_FAVORITES
+#ifdef MIDI_KEYS
+    favorites.factory[13][29] = midi_keys;             /* KEYS CHANNEL, in SLICE's row's unused byte 29 */
+#endif
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif
 }

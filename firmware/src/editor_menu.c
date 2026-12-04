@@ -40,6 +40,8 @@ static const uint8_t ED_MENU[][2] = {
     {MI_CPU2, 32},                                     /* 1.6.1, the second core (Discussion #141): 2ND CORE OFF / ON (BETA),
                                                         * SYSTEM, from the next power-on (a FELUCCA_CPU2=0 build: 0..31) */
 #endif
+    {MI_KCH, 33},                                      /* KEYS CHANNEL OFF / 1..16 (values 0..16), the selected track's
+                                                        * channel, a setting, MIDI (this fork; a FELUCCA_CPU2=0 build lists it at 32) */
 };
 #define ED_MENU_N NELEM(ED_MENU)
 

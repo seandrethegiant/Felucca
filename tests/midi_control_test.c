@@ -984,9 +984,45 @@ static int pc_test(void)
     bad += check("  MIDI LEARN waiting: a PC is not taken for a CC, it loads", ok);
     return bad;
 }
+/* KEYS CHANNEL: one channel always plays the selected track; a held note keeps its track when the selection moves */
+static int keys_test(void)
+{
+    int bad = 0, ok;
+    midi_test_reset(); song.g[G_ROUTE] = ROUTE_TRACK; song.sel = 1; trk[1].p[P_VOICE] = trk[3].p[P_VOICE] = V_POLY;
+    midi_keys_set(16); events_block(CTL);
+    queued(0x9F, 60, 100, 1);
+    ok = gate_note(&trk[1], 60) && midi_slot(15) == 1;
+    song.sel = 3;
+    queued(0x9F, 64, 100, 1);
+    ok &= gate_note(&trk[3], 64) && gate_note(&trk[1], 60);
+    queued(0x8F, 60, 0, 1);
+    ok &= !gate_note(&trk[1], 60) && gate_note(&trk[3], 64);
+    queued(0x8F, 64, 0, 1);
+    ok &= !any_gate();
+    bad += check("KEYS 16: plays the selected track; a held note is let go on the track it started on", ok);
+    /* a track's own channel comes first; OMNI only after KEYS */
+    tch(0, 15); tch(2, MCH_OMNI);
+    queued(0x9F, 62, 100, 1); queued(0x99, 63, 100, 1);
+    ok = gate_note(&trk[0], 62) && !gate_note(&trk[3], 62) && gate_note(&trk[2], 63);
+    queued(0x8F, 62, 0, 1); queued(0x89, 63, 0, 1);
+    bad += check("KEYS 16 with T1 on 16: T1 plays it; OMNI (T3) still takes the other channels", ok);
+    /* with a block: KEYS outside it plays the selected track; OFF: nothing */
+    midi_test_reset(); song.g[G_ROUTE] = 0; song.sel = 2; midi_keys_set(16); events_block(CTL);
+    queued(0x9F, 60, 100, 1); queued(0x90, 61, 100, 1);
+    ok = gate_note(&trk[2], 60) && gate_note(&trk[0], 61);
+    queued(0x8F, 60, 0, 1); queued(0x80, 61, 0, 1);
+    midi_keys_set(0); midi_route = MIDI_ROUTE_AGAIN; events_block(CTL);
+    queued(0x9F, 60, 100, 1);
+    ok &= !any_gate();
+    bad += check("KEYS 16 with CH1-4: channel 16 plays the selected track, channel 1 T1; KEYS OFF: 16 is ignored", ok);
+    midi_keys_set(0);
+    midi_test_reset();
+    return bad;
+}
+
 int main(void)
 {
     int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
-              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test();
+              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test() + keys_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }
