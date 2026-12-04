@@ -126,7 +126,7 @@ static uint32_t demo(const preset_t *pr, int16_t *dst, uint32_t max)
     uint32_t n = 0;
     for (int c = 0; c < (poly ? 4 : 16) && n + step < max; c++) {
         int nv = poly ? 3 : 1;
-        int32_t env[3] = {0, 0, 0};
+        int32_t env[3] = {0, 0, 0}, peaked[3] = {0, 0, 0};
         for (int k = 0; k < nv; k++) start(&ENG_P5, t, &t->v[k], root + (poly ? chords[c][k] : line[c] - 12));
         int32_t atk = 32767 / (1 + pr->env[0] * 4), dec = 1 + (127 - pr->env[1]) / 6, sus = pr->env[2] * 258;
         for (uint32_t i = 0; i < step && n < max; i += CTL) {
@@ -134,7 +134,10 @@ static uint32_t demo(const preset_t *pr, int16_t *dst, uint32_t max)
             int gate = i < step * 4 / 5;
             for (int k = 0; k < nv; k++) {
                 vmod_t m;
-                if (gate) env[k] = env[k] < 32767 - atk && i < 32767u / (uint32_t)atk * CTL ? env[k] + atk : env[k] - (env[k] - sus) / dec;
+                if (gate && !peaked[k]) {                    /* attack to the top, then decay to the sustain */
+                    env[k] += atk;
+                    if (env[k] >= 32767) { env[k] = 32767; peaked[k] = 1; }
+                } else if (gate) env[k] -= (env[k] - sus) / dec;
                 else env[k] -= env[k] / (2 + pr->env[3] / 8);
                 if (env[k] < 0) env[k] = 0;
                 mod(&m, &t->v[k], env[k], env[k], (pr->fenv * env[k]) >> 10);
