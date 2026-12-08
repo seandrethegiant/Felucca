@@ -42,6 +42,7 @@ static const uint8_t ED_MENU[][2] = {
 #endif
     {MI_KCH, 33},                                      /* KEYS CHANNEL OFF / 1..16 (values 0..16), the selected track's
                                                         * channel, a setting, MIDI (this fork; a FELUCCA_CPU2=0 build lists it at 32) */
+    {MI_GCH, 34},                                      /* GRID CHANNEL OFF / 1..16, a pad grid's steps, a setting, MIDI */
 };
 #define ED_MENU_N NELEM(ED_MENU)
 

@@ -483,7 +483,7 @@ static int follow_test(void)
     int bad = 0, ok;
     midi_test_reset(); fm1_ms = 1000; frame();
     ok = menu_get(MI_MFOLLOW) == 0u && !(ui_rec_prefs & 0x80u) && str_eq(MI_NAME[MI_MFOLLOW], "AUTO SELECT") &&
-         MI_TAB[MI_MFOLLOW] == MTAB_MIDI && !MI_PROJECT(MI_MFOLLOW) && PREF_MIDI_FOLLOW == (0x80u << 8);
+         MI_TAB[MI_MFOLLOW] == MTAB_AUDIO && !MI_PROJECT(MI_MFOLLOW) && PREF_MIDI_FOLLOW == (0x80u << 8);
     queued(0x91, 60, 100, 1);
     ok &= midi_seen == 2u;
     frame();
@@ -1020,9 +1020,37 @@ static int keys_test(void)
     return bad;
 }
 
+/* GRID CHANNEL: a TempoPAD Z-1's 8x8 pads toggle steps (two 4x4 banks, 36..67 left, 68..99 right, bottom row first) */
+static int gridpad_test(void)
+{
+    int bad = 0, ok;
+    uint32_t i;
+    midi_test_reset(); song.g[G_ROUTE] = 0; song.sel = 0;
+    for (i = 0; i < NTRK; i++) { step_clear(&trk[i].step[0]); step_clear(&trk[i].step[15]); step_clear(&trk[i].step[8]); }
+    midi_gridch_set(15); events_block(CTL);
+    queued(0x9E, 64, 100, 1); grid_pad_poll();            /* top-left: track 1 step 1 */
+    ok = step_on(&trk[0].step[0]) && !any_gate();
+    queued(0x9E, 99, 100, 1); grid_pad_poll();            /* top-right: track 1 step 8 */
+    ok &= step_on(&trk[0].step[7]);
+    queued(0x9E, 60, 100, 1); grid_pad_poll();            /* row 2 left: track 1 step 9 */
+    ok &= step_on(&trk[0].step[8]);
+    queued(0x9E, 71, 100, 1); grid_pad_poll();            /* bottom-right: track 4 step 16 */
+    ok &= step_on(&trk[3].step[15]);
+    queued(0x8E, 64, 0, 1); queued(0x9E, 64, 100, 1); grid_pad_poll();   /* again: off (a note-off does nothing) */
+    ok &= !step_on(&trk[0].step[0]) && step_on(&trk[0].step[7]);
+    bad += check("GRID 15: pads toggle steps (rows in pairs per track, 8 steps a row), never sound", ok);
+    midi_gridch_set(0); events_block(CTL);
+    queued(0x9E, 64, 100, 1); grid_pad_poll();
+    ok = !step_on(&trk[0].step[0]);
+    queued(0x8E, 64, 0, 1);
+    bad += check("GRID OFF: channel 15 is a channel again (no step toggled)", ok);
+    midi_test_reset();
+    return bad;
+}
+
 int main(void)
 {
     int bad = controls_test() + sustain_test() + ownership_test() + clock_test(1) + clock_test(2) + clock_arp_and_boundaries() +
-              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test() + keys_test();
+              arp_ext_stop_test() + usb_burst_test() + route_test() + route_block_test() + route_track_test() + follow_test() + cc_map_test() + learn_test() + pc_test() + keys_test() + gridpad_test();
     printf("%s\n", bad ? "MIDI CONTROL/CLOCK TEST FAILED" : "MIDI control/clock integration tests passed"); return bad != 0;
 }

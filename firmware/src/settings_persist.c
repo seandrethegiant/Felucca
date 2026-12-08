@@ -82,6 +82,9 @@ static int settings_import(persist_t *p, int n)
         favorites.factory[13][29] = 0;
 #ifdef MIDI_KEYS
     midi_keys_set(favorites.factory[13][29]);
+    if (favorites.factory[13][28] > 16u)           /* GRID CHANNEL (seq.c midi_gridch): unknown = OFF */
+        favorites.factory[13][28] = 0;
+    midi_gridch_set(favorites.factory[13][28]);
 #endif
 #if defined(FM4_NPRESETS) && !FELUCCA_FM4
     {   /* DIGITAL's starred presets (engine 1, retired) -> the FM6 presets that cover them (fm4_convert.c) */
@@ -116,6 +119,7 @@ static void settings_export(persist_t *p)
 #ifdef FELUCCA_FAVORITES
 #ifdef MIDI_KEYS
     favorites.factory[13][29] = midi_keys;             /* KEYS CHANNEL, in SLICE's row's unused byte 29 */
+    favorites.factory[13][28] = midi_gridch;           /* GRID CHANNEL, byte 28 */
 #endif
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif

@@ -1502,6 +1502,70 @@ static void midi_pc_poll(void)                       /* main loop (ui_input) */
     }
 }
 
+/* GRID CHANNEL (seq.c midi_gridch): pad n (36..99) of the 8x8 grid -> track (rows from the top in pairs) and step 0..15
+ * of the page shown (the selected track's bank; a track shorter than that: its first page). A DRUM track toggles the
+ * selected lane (its first lane when it is not the selected track); a synth track toggles a note step: the first note
+ * of its pattern, else C4. One undo per press. Not while a song plays (STOP TO EDIT) */
+static void grid_pad(uint32_t n)
+{
+    uint32_t k = n - 36u, half = k / 32u, row, col, tr, s, i, len, j;
+    track_t *t;
+    step_t *st;
+    k %= 32u;
+    row = 7u - k / 4u;
+    col = k % 4u + 4u * half;
+    tr = row / 2u;
+    s = (row % 2u) * 8u + col;
+    if (tr >= NTRK)
+        return;
+    if (chain_busy()) {
+        ui_message("STOP TO EDIT");
+        return;
+    }
+    t = &trk[tr];
+    len = (uint32_t)t->p[P_SLEN];
+    i = ui.bank * 16u + s;
+    if (i >= len)
+        i = s;
+    if (i >= len)
+        return;
+    st = &t->step[i];
+    step_undo_take(t, 0x3000u | i);
+    if (drum_track(t)) {
+        grid_hit(t, i, t == TSEL ? ui.lane : 0u, 2);
+    } else if (step_on(st)) {
+        step_clear(st);
+    } else {
+        uint8_t note = 60;
+        for (j = 0; j < len; j++)
+            if (t->step[j].time == ST_NOTE && t->step[j].n) {
+                note = t->step[j].note[0];
+                break;
+            }
+        step_clear(st);
+        st->time = ST_NOTE;
+        st->note[0] = note;
+        st->n = 1;
+    }
+    motion_undo_done(t);
+    ui.force = 1;
+}
+
+static void grid_pad_poll(void)                       /* main loop (ui_input), after midi_pc_poll */
+{
+    static uint8_t r;
+    uint8_t w;
+    fm1_irq_off();
+    w = grid_w;
+    fm1_irq_on();
+    if ((uint8_t)(w - r) > 16u)                       /* (fell behind: the 16 newest) */
+        r = (uint8_t)(w - 16u);
+    while (r != w) {
+        grid_pad(grid_q[r & 15u]);
+        r = (uint8_t)(r + 1u);
+    }
+}
+
 static void track_defaults(track_t *t)
 {
     uint32_t i;

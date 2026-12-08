@@ -1279,6 +1279,12 @@ static uint8_t midi_route;                 /* the G_ROUTE events_block last saw 
 #define MIDI_KEYS 1
 static uint8_t midi_keys;
 static void midi_keys_set(uint32_t v) { midi_keys = (uint8_t)(v <= 16u ? v : 0u); }
+/* MENU > MIDI > GRID CHANNEL: 0 OFF, 1..16 the channel of an 8x8 pad grid (a Synido TempoPAD Z-1: two 4x4 banks, notes
+ * 36..67 left, 68..99 right, bottom row first). Its notes never sound: each press toggles a step (midi_control.c queues
+ * it, ui.c grid_pad_poll edits it in the main loop). Rows from the top: 1-2 track 1, 3-4 track 2 .., 8 steps a row.
+ * Settings record: favorites.factory[13][28] */
+static uint8_t midi_gridch;
+static void midi_gridch_set(uint32_t v) { midi_gridch = (uint8_t)(v <= 16u ? v : 0u); }
 static int32_t midi_slot(uint32_t ch)      /* the track channel ch plays, -1 none (and with SEL) */
 {
     int32_t b = midi_base(), omni = -1;

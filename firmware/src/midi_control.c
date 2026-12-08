@@ -403,8 +403,18 @@ static volatile uint8_t *const mpc_io;
  * (realtime and clock are handled in events_block, SysEx never reaches here). With ROUT CH1-4 channels
  * 5..16 are ignored entirely (with CH5-8 .. CH13-16 every channel outside the block): notes, bend, CCs (CC1/11/64, RPN, and the CC120/121/123 panic and reset),
  * channel aftertouch, Program Change, so they stay free for other instruments. */
+/* GRID CHANNEL (seq.c midi_gridch): pad presses for the main loop (ui.c grid_pad_poll), a ring of 16 */
+static volatile uint8_t grid_q[16];
+static volatile uint8_t grid_w;
 static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
+    if (midi_gridch && ch == midi_gridch - 1u && (st == 0x90u || st == 0x80u)) {   /* never sounds */
+        if (st == 0x90u && d2 && d1 >= 36u && d1 <= 99u) {
+            grid_q[grid_w & 15u] = (uint8_t)d1;
+            grid_w = (uint8_t)(grid_w + 1u);
+        }
+        return;
+    }
     if (song.g[G_ROUTE] != 1 && !midi_in_block(ch))
         return;
     if (st == 0x90u || st == 0x80u)
