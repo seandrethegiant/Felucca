@@ -1,0 +1,471 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Touch page: steps and mix of a Felucca FM-1 from a phone, over Web MIDI (USB). Built by make_site.py, which puts
+     editor.html's protocol section in place of the PROTO mark. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#10191c">
+<title>FM-1 Touch</title>
+<style>
+  :root { --bg: #10191c; --panel: #1b282c; --line: #35474c; --ink: #edf3ee; --dim: #9fb1b1; --c: #ff7f5f; --on: #10191c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 500 15px/1.3 system-ui, "Roboto", sans-serif; overscroll-behavior: none;
+    display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none; }
+  [hidden] { display: none !important; }
+  button, select { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 0 12px; }
+  button { touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+  header { display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
+  header .who { flex: 1; min-width: 0; }
+  header b, header span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header b { font-size: 18px; color: var(--c); }
+  header span { font-size: 13px; color: var(--dim); }
+  main { flex: 1; min-height: 0; padding: 0 12px; display: flex; flex-direction: column; }
+  nav { display: flex; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); gap: 8px; }
+  nav button { flex: 1; min-height: 50px; }
+  [aria-pressed=true], [aria-selected=true] { background: var(--c); border-color: var(--c); color: var(--on); }
+  #start { margin: auto; max-width: 340px; display: grid; gap: 12px; }
+  #start h1 { font-size: 26px; line-height: 1.15; margin: 0; text-wrap: balance; }
+  #start p { margin: 0; color: var(--dim); }
+  #start .go { background: var(--c); border-color: var(--c); color: var(--on); min-height: 54px; font-weight: 700; }
+  #steps { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .surface { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 64px; gap: 8px; }
+  #grid { display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); gap: 6px; min-height: 0; }
+  #grid button { touch-action: none; position: relative; padding: 0; min-height: 0; min-width: 0; border-radius: 10px; font-size: 17px; font-weight: 700; }
+  #grid button.beat { border-color: #6d8488; }
+  #grid button.off-end { opacity: .35; }
+  #grid button.tie { background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--line) 6px 12px); }
+  #grid button.press { transform: scale(.95); }
+  #grid .num { position: absolute; left: 7px; top: 5px; font-size: 11px; font-weight: 500; opacity: .75; }
+  #grid .tag { position: absolute; right: 7px; top: 5px; font-size: 11px; font-weight: 700; }
+  #grid .acc { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: var(--ink); border-radius: 0 0 9px 9px; }
+  #grid .dots { position: absolute; left: 7px; bottom: 11px; display: flex; gap: 3px; }
+  #grid .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .7; }
+  #tracks { display: grid; grid-template-rows: repeat(4, 1fr); gap: 6px; min-height: 0; }
+  #tracks button { min-height: 0; padding: 2px; border-color: var(--tc); color: var(--tc); font-size: 20px; font-weight: 700; }
+  #tracks button small { display: block; font-size: 10px; font-weight: 600; overflow: hidden; }
+  #tracks button[aria-pressed=true] { background: var(--tc); color: var(--on); }
+  #tracks button.muted small { text-decoration: line-through; }
+  .row { display: flex; gap: 6px; }
+  .row > button { flex: 1; min-width: 0; padding: 0 4px; }
+  #lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #lanes button { padding: 0; font-size: 13px; }
+  #keys { display: grid; grid-template-columns: 48px repeat(6, 1fr) 48px; gap: 5px; }
+  #keys button { padding: 0; font-size: 14px; }
+  #keys .oct { grid-row: 1 / 3; font-size: 13px; }
+  #keys .oct.down { grid-column: 1; } #keys .oct.up { grid-column: 8; }
+  #keys .sharp { background: #0b1214; }
+  #keys [aria-pressed=true] { background: var(--c); }
+  #mix { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 8px; }
+  .strip { background: var(--panel); border-left: 6px solid var(--tc); border-radius: 8px; padding: 8px 12px; display: grid; grid-template: auto 1fr / 1fr auto; align-items: center; column-gap: 12px; min-height: 0; }
+  .strip b { color: var(--tc); } .strip small { color: var(--dim); }
+  .strip input { grid-column: 1 / 3; width: 100%; height: 44px; accent-color: var(--tc); margin: 0; }
+  .strip button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); }
+  dialog { border: 0; border-radius: 16px 16px 0 0; background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; margin: auto auto 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+  dialog::backdrop { background: rgb(0 0 0 / .55); }
+  dialog h2 { font-size: 18px; margin: 0 0 12px; }
+  dialog .set { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px 12px; margin-bottom: 14px; }
+  dialog input[type=range] { width: 100%; height: 44px; accent-color: var(--c); }
+  dialog button { background: var(--bg); }
+  dialog button[aria-pressed=true] { background: var(--c); }
+  #toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 8px; width: max-content; max-width: calc(100vw - 32px); }
+  @media (orientation: landscape) and (max-height: 560px) {
+    body { display: grid; grid-template: auto 1fr / 1fr auto; }
+    header { grid-column: 1; } main { grid-column: 1; } nav { grid-column: 2; grid-row: 1 / 3; flex-direction: column; justify-content: center; }
+    #steps { display: grid; grid-template: auto 1fr / 1.6fr 1fr; padding-bottom: 8px; } .surface { grid-row: 1 / 3; }
+    #lanes { grid-template-columns: repeat(3, 1fr); } #start { max-width: 560px; }
+    #mix { grid-template: 1fr 1fr / 1fr 1fr; padding-bottom: 8px; }
+    #start h1 { font-size: 22px; }
+    #pages { display: grid; grid-template-columns: 1fr 1fr; } #pages select { grid-column: 1 / 3; } #pages button { min-height: 40px; }
+    #steps { gap: 6px 8px; } #lanes button { min-height: 40px; }
+  }
+</style>
+</head>
+<body>
+<header id="head" hidden>
+  <div class="who"><b id="tname"></b><span id="tinfo"></span></div>
+  <button id="bye">Disconnect</button>
+</header>
+<main>
+  <section id="start">
+    <h1>Play your FM‑1 from this screen</h1>
+    <p id="hint">Plug the FM-1 into this device with a USB-C data cable, switch it on, then connect.</p>
+    <button class="go" id="connect">Connect FM-1</button>
+    <button id="demo">Try it without an FM-1</button>
+  </section>
+  <section id="steps" hidden>
+    <div class="surface"><div id="grid"></div><div id="tracks"></div></div>
+    <div>
+      <div class="row" id="pages"></div>
+    </div>
+    <div><div id="lanes"></div><div id="keys"></div></div>
+  </section>
+  <section id="mix" hidden></section>
+</main>
+<nav id="nav" hidden>
+  <button data-view="steps">Steps</button><button data-view="mix">Mix</button>
+</nav>
+<dialog id="sheet"><h2 id="stitle"></h2><div class="set">
+  <span>Feel</span><div class="row"><button id="sacc">Accent</button><button id="sslide">Slide</button></div>
+  <span id="snotel">Note</span><div class="row" id="snoter"><button id="sdown" aria-label="Note down">−</button><button id="snote" disabled></button><button id="sup" aria-label="Note up">+</button></div>
+  <label for="schance">Chance <b id="schancev"></b></label><input type="range" id="schance" min="0" max="100" step="5">
+  <span>Repeats</span><div class="row" id="srep"></div>
+</div><div class="row"><button id="sclear">Clear step</button><button id="sdone">Done</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+/*PROTO*/
+/*TOUCH-BEGIN*/
+/* ---- step edits, as the firmware makes them (ui.c grid_hit / grid_acc, ui_input.c step_toggle) ---- */
+const REST = 2;
+const emptyStep = (like = {}) => ({ n: 0, notes: [0, 0, 0, 0], time: REST, flags: 0, vel: 0, hit: 0, acc: 0, chance: 100, ratchet: 1,
+  nudge: like.nudge == null ? null : 8, cond: like.cond == null ? null : 0 });
+const copyStep = (s) => ({ ...s, notes: s.notes.slice() });
+/* a TRACK_STEP reply, with the nudge and the condition when the firmware sends them (null: it does not) */
+function readStep(a) {
+  const s = parse[CMD.TRACK_STEP](a);
+  s.nudge = a.length > 15 ? a[15] : null;
+  s.cond = a.length > 16 ? a[16] : null;
+  return s;
+}
+/* the write: every byte the step came with, so what was set on the FM-1 stays */
+const writeStep = (tr, i, s) => {
+  const [cmd, args] = req.trackStep(tr, i, s);
+  if (s.nudge != null) { args.push(s.nudge); if (s.cond != null) args.push(s.cond); }
+  return [cmd, args];
+};
+const sameStep = (x, y) => writeStep(0, 0, x)[1].join() === writeStep(0, 0, y)[1].join();
+const laneOn = (s, l) => !!(stepLanes(s) >> l & 1);
+const laneAcc = (s, l) => !!(stepAccents(s) >> l & 1);
+const noteOn = (s) => s.time === 0 && (s.n > 0 || s.hit > 0);
+function setLane(s0, l, on) {
+  let s = copyStep(s0);
+  if (s.time !== 0) { if (!on) return s; s = emptyStep(s0); s.time = 0; }
+  /* the step's notes on this lane become its hit; notes on other lanes stay notes */
+  const keep = s.notes.slice(0, s.n).filter((n) => { if (drumLane(n) !== l) return true; s.hit |= 1 << l; return false; });
+  s.n = keep.length; s.notes = [...keep, 0, 0, 0, 0].slice(0, 4);
+  if (on) s.hit |= 1 << l;
+  else { s.hit &= ~(1 << l); s.acc &= ~(1 << l); if (!s.n && !s.hit) return emptyStep(s0); }
+  return s;
+}
+function setLaneAcc(s0, l, on) {
+  const s = setLane(s0, l, true);
+  if (s.flags & 1) { s.acc = s.hit; if (!s.n) s.flags &= ~1; }   /* a whole step's accent: each hit's own from now on */
+  s.acc = on ? s.acc | 1 << l : s.acc & ~(1 << l);
+  return s;
+}
+const setNote = (s0, note) => { const s = emptyStep(s0); s.time = 0; s.n = 1; s.notes[0] = note; return s; };
+const moveNotes = (s0, d) => {
+  const s = copyStep(s0), on = s.notes.slice(0, s.n);
+  if (on.some((n) => n + d < 0 || n + d > 127)) return s;
+  s.notes = s.notes.map((n, k) => (k < s.n ? n + d : 0)); return s;
+};
+/*TOUCH-END*/
+
+const $ = (id) => document.getElementById(id);
+const COL = ["#ff7f5f", "#f3c553", "#5fd8ad", "#79bbff"];
+const PID = { LVL: 0, LEN: 29, MUTE: 40 };              /* core.h: P_LEVEL, P_SLEN, P_MUTE */
+let dev = null, view = "steps", access = null, demo = false, wanted = false, connecting = false, lock = null;
+const ui = { page: 0, lane: 0, note: 48, oct: 4, sheet: -1 };
+
+function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3500); }
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const press = (e, on) => e.setAttribute("aria-pressed", on ? "true" : "false");
+const T = () => dev.tracks[dev.sel];
+const engine = (t) => dev.info.engines[t.engine] || "";
+const isDrum = (t) => engine(t) === "DRUM";
+
+/* ---- the link ---- */
+const HINT = $("hint").textContent;
+function setHint(s) { $("hint").textContent = s; }
+async function connect(asDemo = false) {
+  if (dev || connecting) return;
+  demo = asDemo; connecting = true; $("connect").disabled = $("demo").disabled = true;
+  let d = null;
+  try {
+    let input, output;
+    if (demo) {
+      const a = makeMockDevice().access;
+      input = [...a.inputs.values()][0]; output = [...a.outputs.values()][0];
+    } else {
+      if (!navigator.requestMIDIAccess) { setHint("This browser can't talk to MIDI devices. Open this page in Chrome on Android or on a computer."); return; }
+      setHint("Connecting…");
+      try { access = access || await navigator.requestMIDIAccess({ sysex: true }); }
+      catch { setHint("The browser blocked MIDI. Allow MIDI devices for this site in the site settings, then connect again."); return; }
+      access.onstatechange = onState;
+      const ours = (p) => p.state !== "disconnected" && /felucca/i.test(`${p.name} ${p.manufacturer}`);
+      const pick = (m) => { const all = [...m.values()].filter((p) => p.state !== "disconnected"); return all.find(ours) || (all.length === 1 ? all[0] : null); };
+      input = pick(access.inputs); output = pick(access.outputs);
+      if (!input || !output) { setHint("No FM-1 found. Check that it's on, that the cable carries data, and that it runs your Felucca firmware."); return; }
+    }
+    d = { input, output, tracks: [], sel: 0, names: {}, ver: {}, load: 0 };
+    d.link = new Link((x) => output.send(x), { timeout: 400, onPush: (f) => onPush(d, f), onGap: () => { d.stale = true; } });
+    input.onmidimessage = (e) => d.link.receive(e.data);
+    if (input.open) await input.open();
+    if (demo) await seedDemo(d);
+    d.info = parse[CMD.INFO](await d.link.request(req.info(), { timeout: 600, retries: 3 }));
+    if (d.info.ntrk !== 4) throw new Error("old firmware");
+    await d.link.request(req.watch(3));
+    await readTracks(d);
+    dev = d; wanted = !demo;
+    show(); loadSteps();
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then((l) => { if (dev) lock = l; else l.release(); }).catch(() => {});
+  } catch (e) {
+    console.error(e);
+    if (d) { d.link.close(); d.input.onmidimessage = null; }
+    setHint(e.message === "old firmware" ? "This FM-1's firmware is too old for the touch page. Install your current Felucca build first."
+      : "The FM-1 is plugged in but didn't answer. Close the editor or installer if it's open, then connect again.");
+  } finally { connecting = false; $("connect").disabled = $("demo").disabled = false; }
+}
+function disconnect(msg, keep = false) {
+  if (!dev) return;
+  const d = dev; dev = null; wanted = keep;
+  d.link.close(); d.input.onmidimessage = null;
+  if (lock) { lock.release().catch(() => {}); lock = null; }
+  if ($("sheet").open) $("sheet").close();
+  setHint(msg || HINT); show();
+}
+function onState(e) {
+  const p = e.port;
+  if (dev && !demo && p.state === "disconnected" && (p.id === dev.input.id || p.id === dev.output.id)) disconnect("The FM-1 was unplugged. Plug it back in and it will reconnect.", true);
+  else if (!dev && wanted && p.state === "connected") { clearTimeout(onState.t); onState.t = setTimeout(() => connect(), 800); }
+}
+/* a request whose failure the person should hear of once; null when it failed */
+async function ask(r, opt) {
+  const d = dev;
+  try { return await d.link.request(r, opt); }
+  catch (e) { if (d === dev && e.message !== "closed") toast("The FM-1 didn't answer. Check the cable."); return null; }
+}
+async function readTracks(d) {
+  const t = parse[CMD.TRACK](await d.link.request(req.track()));
+  d.sel = t.sel;
+  for (let i = 0; i < 4; i++) {
+    const x = parse[CMD.TRACK_DUMP](await d.link.request(req.trackDump(i)), d.info);
+    if (!d.names[x.engine]) d.names[x.engine] = parse[CMD.NAMES](await d.link.request(req.names(x.engine))).names;
+    d.tracks[i] = { ...(d.tracks[i] || { steps: Array(64).fill(null) }), engine: x.engine, preset: x.preset, level: t.tracks[i].level, mute: !!t.tracks[i].mute, len: x.p[PID.LEN] };
+  }
+}
+/* the selected track's steps, the page on screen first */
+async function loadSteps() {
+  const d = dev, run = ++d.load, tr = d.sel, first = ui.page * 16;
+  for (let k = 0; k < 64; k++) {
+    if (d !== dev || run !== d.load) return;
+    if (!await fetchStep(tr, (first + k) % 64)) return;
+  }
+}
+async function fetchStep(tr, i) {
+  const d = dev, key = tr + ":" + i, v = d.ver[key] || 0;
+  const a = await ask(req.trackStep(tr, i));
+  if (!a || d !== dev) return false;
+  if ((d.ver[key] || 0) === v) { d.tracks[tr].steps[i] = readStep(a); if (tr === d.sel) drawStep(i); }
+  return true;
+}
+/* show the edit now, then what the FM-1 says it holds (unless a later edit of the step is on its way) */
+async function edit(tr, i, s) {
+  const d = dev, key = tr + ":" + i, v = d.ver[key] = (d.ver[key] || 0) + 1;
+  d.tracks[tr].steps[i] = s; if (tr === d.sel) drawStep(i);
+  const a = await ask(writeStep(tr, i, s), { key: "s" + key });
+  if (d !== dev || d.ver[key] !== v) return;
+  if (!a) { fetchStep(tr, i); return; }
+  const got = readStep(a);
+  d.tracks[tr].steps[i] = got; if (tr === d.sel) drawStep(i);
+  if (!sameStep(got, s)) toast("The FM-1 kept its own step. If a song is playing, stop it to edit.");
+}
+let reloading = null;
+function reload(d) {                                    /* another sound, project or track on the FM-1: read it again */
+  clearTimeout(reloading);
+  reloading = setTimeout(async () => {
+    if (d !== dev) return;
+    d.load++;
+    try { await readTracks(d); } catch { return; }
+    if (d === dev) { draw(); loadSteps(); }
+  }, 60);
+}
+function onPush(d, f) {
+  if (d !== dev) return;
+  try {
+    const x = parse[f.cmd](f.a);
+    if (f.cmd === CMD.RELOAD) reload(d);
+    else if (f.cmd === CMD.STEP_CHANGED) fetchStep(x.track, x.index);
+    else if (f.cmd === CMD.TRACK_CHANGED || (f.cmd === CMD.CHANGED && x.scope === 0)) {
+      const t = d.tracks[x.track ?? d.sel];
+      if (x.id === PID.LVL) t.level = x.value; else if (x.id === PID.MUTE) t.mute = !!x.value; else if (x.id === PID.LEN) t.len = x.value; else return;
+      draw();
+    }
+  } catch (e) { console.debug("push", e); }
+}
+setInterval(async () => {                               /* the FM-1 stops its live updates after 3 s of silence */
+  const d = dev; if (!d || !d.link.idle) return;
+  try {
+    if (d.stale || Date.now() - d.link.lastSent > 2500) { await d.link.request(req.watch(3)); d.stale = false; reload(d); }
+    else await d.link.request(req.ping());
+    d.missed = 0;
+  } catch { if (d === dev && ++d.missed >= 3) disconnect("Lost the FM-1. Check the cable, then connect again."); }
+}, 1000);
+
+/* ---- drawing ---- */
+function show() {
+  $("start").hidden = !!dev; $("head").hidden = $("nav").hidden = !dev;
+  $("steps").hidden = !dev || view !== "steps"; $("mix").hidden = !dev || view !== "mix";
+  if (dev) draw();
+}
+function draw() {
+  const t = T(), drum = isDrum(t);
+  document.documentElement.style.setProperty("--c", COL[dev.sel]);
+  $("tname").textContent = `${dev.sel + 1}  ${dev.names[t.engine][t.preset] || engine(t)}`;
+  $("tinfo").textContent = (demo ? "Demo · " : "") + `${engine(t)} · ${t.len} steps`;
+  for (const b of $("nav").children) press(b, b.dataset.view === view);
+  trackBtns.forEach((b, i) => {
+    const x = dev.tracks[i]; press(b, i === dev.sel); b.classList.toggle("muted", x.mute);
+    b.lastChild.textContent = engine(x); b.setAttribute("aria-label", `Track ${i + 1}, ${engine(x)}${x.mute ? ", muted" : ""}`);
+  });
+  pageBtns.forEach((b, i) => { press(b, i === ui.page); b.style.opacity = i * 16 < t.len || i === ui.page ? 1 : .45; });
+  lenSel.replaceChildren(...[...new Set([16, 32, 48, 64, t.len])].sort((a, b) => a - b).map((n) => el("option", { value: n, textContent: `${n} steps`, selected: n === t.len })));
+  $("lanes").hidden = !drum; $("keys").hidden = drum;
+  laneBtns.forEach((b, l) => press(b, l === ui.lane));
+  keyBtns.forEach((b, k) => { const n = (ui.oct + 1) * 12 + k; press(b, n === ui.note); b.textContent = noteName(n); });
+  for (let k = 0; k < 16; k++) drawStep(ui.page * 16 + k);
+  dev.tracks.forEach((x, i) => {
+    const s = strips[i]; s.name.textContent = `${i + 1}  ${dev.names[x.engine][x.preset] || engine(x)}`; s.eng.textContent = engine(x);
+    if (!s.drag) s.level.value = x.level; press(s.mute, x.mute);
+  });
+}
+function drawStep(i) {
+  if (Math.floor(i / 16) !== ui.page) return;
+  const b = cells[i % 16], t = T(), s = t.steps[i], drum = isDrum(t);
+  const on = !!s && (drum ? laneOn(s, ui.lane) : noteOn(s)), tie = !!s && s.time === 1;
+  press(b, on); b.classList.toggle("tie", tie); b.classList.toggle("off-end", i >= t.len);
+  const label = on && !drum ? (s.n ? noteName(s.notes[0]) + (s.n > 1 ? "+" + (s.n - 1) : "") : "HIT") : tie ? "TIE" : "";
+  const acc = on && (drum ? laneAcc(s, ui.lane) : !!(s.flags & 1));
+  const live = !!s && s.time === 0 && (s.n || s.hit);
+  const tags = live ? [s.ratchet > 1 ? "×" + s.ratchet : "", s.chance < 100 ? s.chance + "%" : ""].filter(Boolean).join(" ") : "";
+  const others = s && drum ? LANES.filter((_, l) => l !== ui.lane && laneOn(s, l)) : [];
+  b.replaceChildren(el("span", { className: "num", textContent: i + 1 }), label);
+  if (tags) b.append(el("span", { className: "tag", textContent: tags }));
+  if (others.length) b.append(el("span", { className: "dots" }, ...others.map(() => el("i"))));
+  if (acc) b.append(el("span", { className: "acc" }));
+  b.setAttribute("aria-label", `Step ${i + 1}, ${on ? label || LANES[ui.lane] : tie ? "tie" : "off"}${acc ? ", accent" : ""}${tags ? ", " + tags : ""}`);
+  if (ui.sheet === i) drawSheet();
+}
+
+/* ---- controls ---- */
+function tap(i) {
+  const s = T().steps[i]; if (!s) return;               /* not read yet */
+  if (isDrum(T())) edit(dev.sel, i, setLane(s, ui.lane, !laneOn(s, ui.lane)));
+  else edit(dev.sel, i, s.time !== REST && (noteOn(s) || s.time === 1) ? emptyStep(s) : setNote(s, ui.note));
+}
+function hold(i) {
+  const s = T().steps[i]; if (!s) return;
+  if (isDrum(T()) ? !laneOn(s, ui.lane) : !noteOn(s)) edit(dev.sel, i, isDrum(T()) ? setLane(s, ui.lane, true) : setNote(s, ui.note));
+  ui.sheet = i; drawSheet(); $("sheet").showModal();
+}
+const cells = Array.from({ length: 16 }, (_, k) => {
+  const b = el("button", { className: k % 4 === 0 ? "beat" : "" }), at = () => ui.page * 16 + k;
+  let timer = 0, down = false;
+  const end = () => { clearTimeout(timer); down = false; b.classList.remove("press"); };
+  b.onpointerdown = (e) => { if (e.button) return; down = true; b.classList.add("press"); timer = setTimeout(() => { end(); if (dev) hold(at()); }, 420); };
+  b.onpointerup = (e) => {
+    if (!down) return; end();
+    const r = b.getBoundingClientRect();
+    if (dev && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) tap(at());
+  };
+  b.onpointercancel = end; b.oncontextmenu = (e) => e.preventDefault();
+  b.onkeydown = (e) => { if (e.repeat) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); tap(at()); } else if (e.key === "e") hold(at()); };
+  $("grid").append(b); return b;
+});
+const trackBtns = COL.map((c, i) => {
+  const b = el("button", {}, String(i + 1), el("small")); b.style.setProperty("--tc", c);
+  b.onclick = async () => {
+    if (i === dev.sel) return;
+    dev.sel = i; dev.load++; ui.page = Math.min(ui.page, Math.ceil(T().len / 16) - 1); draw();
+    const d = dev, a = await ask(req.track(i), { key: "track" });
+    if (a && d === dev && d.sel === i) loadSteps();
+  };
+  $("tracks").append(b); return b;
+});
+const pageBtns = [0, 1, 2, 3].map((p) => {
+  const b = el("button", { textContent: `${p * 16 + 1}–${p * 16 + 16}` });
+  b.onclick = () => { ui.page = p; draw(); if (p * 16 >= T().len) toast(`These steps are past the end. The pattern is ${T().len} steps long.`); };
+  $("pages").append(b); return b;
+});
+const lenSel = el("select"); lenSel.setAttribute("aria-label", "Pattern length"); $("pages").append(lenSel);
+lenSel.onchange = async () => {
+  const d = dev, tr = d.sel, a = await ask(req.trackParam(tr, PID.LEN, +lenSel.value));
+  if (d !== dev) return;
+  if (a) d.tracks[tr].len = parse[CMD.TRACK_PARAM](a).value;
+  draw();
+};
+const laneBtns = ["Kick", "Snare", "Clap", "Closed", "Open", "Tom", "Rim", "Bell"].map((n, l) => {
+  const b = el("button", { textContent: n }); b.onclick = () => { ui.lane = l; draw(); }; $("lanes").append(b); return b;
+});
+const octBtn = (txt, d, cls) => {
+  const b = el("button", { textContent: txt, className: "oct " + cls });
+  b.setAttribute("aria-label", d < 0 ? "Octave down" : "Octave up");
+  b.onclick = () => { const o = Math.max(0, Math.min(8, ui.oct + d)); ui.note += (o - ui.oct) * 12; ui.oct = o; draw(); };
+  $("keys").append(b);
+};
+octBtn("Oct −", -1, "down");
+const keyBtns = NOTE_NAMES.map((n, k) => {
+  const b = el("button", { className: n.includes("#") ? "sharp" : "" });
+  b.onclick = () => { ui.note = (ui.oct + 1) * 12 + k; draw(); }; $("keys").append(b);
+  b.style.gridRow = k < 6 ? 1 : 2; b.style.gridColumn = 2 + k % 6; return b;
+});
+ui.note = (ui.oct + 1) * 12;
+octBtn("Oct +", 1, "up");
+const strips = COL.map((c, i) => {
+  const o = { name: el("b"), eng: el("small"), level: el("input", { type: "range", min: 0, max: 127 }), mute: el("button", { textContent: "Mute" }) };
+  const box = el("div", { className: "strip" }, el("div", {}, o.name, " ", o.eng), o.mute, o.level); box.style.setProperty("--tc", c);
+  o.level.setAttribute("aria-label", `Track ${i + 1} level`); o.mute.setAttribute("aria-label", `Mute track ${i + 1}`);
+  const send = () => { const x = dev.tracks[i]; return ask(req.trackMix(i, x.level, x.mute), { key: "mix" + i }); };
+  o.level.oninput = () => { o.drag = true; dev.tracks[i].level = +o.level.value; send(); };
+  o.level.onchange = () => { o.drag = false; };
+  o.mute.onclick = () => { dev.tracks[i].mute = !dev.tracks[i].mute; draw(); send(); };
+  $("mix").append(box); return o;
+});
+for (const b of $("nav").children) b.onclick = () => { view = b.dataset.view; show(); };
+
+/* the held step */
+const S = () => T().steps[ui.sheet];
+const change = (s) => edit(dev.sel, ui.sheet, s);
+const repBtns = [1, 2, 3, 4].map((n) => { const b = el("button", { textContent: n === 1 ? "Once" : "×" + n }); b.onclick = () => change({ ...copyStep(S()), ratchet: n }); $("srep").append(b); return b; });
+function drawSheet() {
+  const s = S(), drum = isDrum(T()); if (!s) return;
+  $("stitle").textContent = `Step ${ui.sheet + 1}` + (drum ? `, ${laneBtns[ui.lane].textContent}` : "");
+  press($("sacc"), drum ? laneAcc(s, ui.lane) : !!(s.flags & 1)); press($("sslide"), !!(s.flags & 2));
+  $("sslide").hidden = $("snotel").hidden = $("snoter").hidden = drum;
+  $("snote").textContent = s.notes.slice(0, s.n).map(noteName).join(" ") || "–";
+  $("schance").value = s.chance; $("schancev").textContent = s.chance + "%";
+  repBtns.forEach((b, k) => press(b, s.ratchet === k + 1));
+}
+$("sacc").onclick = () => { const s = S(); if (isDrum(T())) change(setLaneAcc(s, ui.lane, !laneAcc(s, ui.lane))); else change({ ...copyStep(s), flags: s.flags ^ 1 }); };
+$("sslide").onclick = () => change({ ...copyStep(S()), flags: S().flags ^ 2 });
+$("sdown").onclick = () => change(moveNotes(S(), -1));
+$("sup").onclick = () => change(moveNotes(S(), 1));
+$("schance").oninput = () => { const s = copyStep(S()); s.chance = +$("schance").value; if (s.cond != null) s.cond = 0; change(s); };
+$("sclear").onclick = () => { change(isDrum(T()) ? setLane(S(), ui.lane, false) : emptyStep(S())); $("sheet").close(); };
+$("sdone").onclick = () => $("sheet").close();
+$("sheet").onclick = (e) => { if (e.target === $("sheet")) $("sheet").close(); };
+$("sheet").onclose = () => { ui.sheet = -1; };
+
+$("connect").onclick = () => connect();
+$("demo").onclick = () => connect(true);
+$("bye").onclick = () => disconnect();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && dev) dev.stale = true; });
+
+/* the demo's song: a DMX beat, a LADDER bass, P5 chords and an FM6 bell */
+async function seedDemo(d) {
+  const go = (r) => d.link.request(r), beat = [1, 0, 8, 0, 2, 0, 8, 1, 8, 0, 1, 8, 2, 0, 16, 0];
+  const sounds = [[10, 5], [15, 0], [16, 0], [12, 1]];
+  for (let t = 0; t < 4; t++) { await go(req.track(t)); await go(req.preset(...sounds[t])); }
+  for (let i = 0; i < 16; i++) if (beat[i]) await go(req.trackStep(0, i, { ...emptyStep(), time: 0, hit: beat[i], acc: i % 8 ? 0 : beat[i], ratchet: i === 14 ? 2 : 1 }));
+  for (const [t, i, ...n] of [[1, 0, 36], [1, 3, 36], [1, 6, 39], [1, 10, 34], [1, 13, 36], [2, 0, 60, 63, 67], [2, 8, 58, 62, 65], [3, 4, 79], [3, 12, 75]])
+    await go(req.trackStep(t, i, { ...emptyStep(), time: 0, n: n.length, notes: [...n, 0, 0, 0].slice(0, 4) }));
+  await go(req.track(0));
+}
+show();
+</script>
+</body>
+</html>

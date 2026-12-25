@@ -8,9 +8,11 @@
                               JieLi SDK files under Apache-2.0, see LICENSING.md)
   webapp/installer/index.html index_pkg.html, self-contained (fm1pkg.js, fm1ota.js, metadata inlined)
   webapp/editor/index.html    editor.html (+ fukiai.ttf, FUKIAI-LICENSE.txt)
+  webapp/touch/index.html     touch.html, with editor.html's protocol section put in
   src/                        not touched
 
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR
+  web/make_site.py --touch OUT.html           the touch page alone
 
 The package must be one made by tools/fm1pkg_make.py (Felucca's own loader, no vendor files).
 Its identity (FM-1_9xx) is read from the package; the device must report it after
@@ -34,6 +36,16 @@ def strip_module(src):
 def product_of(raw):
     """the package identity: one marker byte after each of the first 20 blocks (fm1pkg.js productOf)"""
     return "".join(chr((m - i - 1) & 0xFF) for i in range(BLOCKS) if (m := raw[i * BLK + KEEP]) != 0x7D)
+
+
+def touch_page():
+    """touch.html with the protocol section of editor.html (between PROTO-BEGIN / END) at its mark"""
+    ed = (HERE / "editor.html").read_text(encoding="utf-8")
+    proto = ed[ed.index("/*PROTO-BEGIN*/"):ed.index("/*PROTO-END*/")]
+    html = (HERE / "touch.html").read_text(encoding="utf-8")
+    if html.count("/*PROTO*/") != 1:
+        raise SystemExit("touch.html must contain /*PROTO*/ once; update make_site.py")
+    return html.replace("/*PROTO*/", proto)
 
 
 def main(pkg, version, out):
@@ -78,6 +90,9 @@ def main(pkg, version, out):
     for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt", "fm1backup.js"):
         if (HERE / f).exists():
             shutil.copy(HERE / f, ed / f)
+    touch = out / "webapp" / "touch"
+    touch.mkdir(parents=True, exist_ok=True)
+    (touch / "index.html").write_text(touch_page(), encoding="utf-8")
     (out / "index.html").write_text(
         '<!doctype html><meta charset="utf-8"><title>Felucca</title>'
         '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
@@ -86,6 +101,9 @@ def main(pkg, version, out):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--touch":
+        Path(sys.argv[2]).write_text(touch_page(), encoding="utf-8")
+        sys.exit()
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     main(*sys.argv[1:4])
