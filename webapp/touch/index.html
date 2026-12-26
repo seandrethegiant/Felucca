@@ -19,13 +19,21 @@
   button { touch-action: manipulation; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
   header { display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
-  header .who { flex: 1; min-width: 0; }
+  header .who { flex: 1; min-width: 0; text-align: left; padding: 5px 34px 5px 12px; position: relative; border-color: var(--c); }
+  header .who::after { content: ""; position: absolute; right: 15px; top: 50%; width: 9px; height: 9px; border: solid var(--c); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); }
   header b, header span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   header b { font-size: 18px; color: var(--c); }
   header span { font-size: 13px; color: var(--dim); }
+  #play, #rec { width: 52px; min-height: 50px; padding: 0; display: grid; place-items: center; flex: none; }
+  #play i { width: 0; height: 0; border: solid transparent; border-width: 10px 0 10px 16px; border-left-color: var(--ink); margin-left: 4px; }
+  #play[aria-pressed=true] { background: var(--ink); border-color: var(--ink); }
+  #play[aria-pressed=true] i { width: 16px; height: 16px; border: 0; background: var(--bg); margin: 0; }
+  #rec i { width: 18px; height: 18px; border-radius: 50%; background: #ff4b4b; }
+  #rec[aria-pressed=true] { background: #ff4b4b; border-color: #ff4b4b; } #rec[aria-pressed=true] i { background: #fff; }
+  #rec.count { animation: blink .5s steps(2) infinite; } @keyframes blink { 50% { opacity: .45; } }
   main { flex: 1; min-height: 0; padding: 0 12px; display: flex; flex-direction: column; }
   nav { display: flex; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); gap: 8px; }
-  nav button { flex: 1; min-height: 50px; }
+  nav button { flex: 1; min-height: 50px; padding: 0 4px; }
   [aria-pressed=true], [aria-selected=true] { background: var(--c); border-color: var(--c); color: var(--on); }
   #start { margin: auto; max-width: 340px; display: grid; gap: 12px; }
   #start h1 { font-size: 26px; line-height: 1.15; margin: 0; text-wrap: balance; }
@@ -38,6 +46,7 @@
   #grid button.beat { border-color: #6d8488; }
   #grid button.off-end { opacity: .35; }
   #grid button.tie { background: repeating-linear-gradient(135deg, var(--panel) 0 6px, var(--line) 6px 12px); }
+  #grid button.now, #grid button.now[aria-pressed=true] { outline: 3px solid var(--ink); outline-offset: -3px; }
   #grid button.press { transform: scale(.95); }
   #grid .num { position: absolute; left: 7px; top: 5px; font-size: 11px; font-weight: 500; opacity: .75; }
   #grid .tag { position: absolute; right: 7px; top: 5px; font-size: 11px; font-weight: 700; }
@@ -49,6 +58,21 @@
   #tracks button small { display: block; font-size: 10px; font-weight: 600; overflow: hidden; }
   #tracks button[aria-pressed=true] { background: var(--tc); color: var(--on); }
   #tracks button.muted small { text-decoration: line-through; }
+  #roll { position: relative; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; min-height: 0; min-width: 0; display: flex; scrollbar-width: none; }
+  #roll::-webkit-scrollbar { display: none; }
+  #rkeys { position: sticky; left: 0; z-index: 3; width: 40px; flex: none; background: var(--panel); }
+  #rkeys div { font-size: 10.5px; font-weight: 600; padding-left: 4px; display: flex; align-items: center; border-bottom: 1px solid var(--line); overflow: hidden; }
+  #rkeys .sharp { background: #0b1214; color: var(--dim); }
+  #rgrid { position: relative; flex: none; }
+  #rgrid .note { position: absolute; background: var(--c); border-radius: 5px; border: 1px solid var(--bg); color: var(--on); font-size: 11px; font-weight: 700; overflow: hidden; padding: 1px 4px; pointer-events: none; }
+  #rgrid .note.acc { box-shadow: inset 0 -5px var(--ink); }
+  #rgrid .grip { position: absolute; width: 22px; touch-action: none; cursor: ew-resize; z-index: 2; }
+  #rgrid .grip::after { content: ""; position: absolute; left: 7px; top: 25%; bottom: 25%; width: 3px; border-radius: 2px; background: var(--on); }
+  #rph { position: absolute; top: 0; bottom: 0; background: var(--ink); opacity: .22; pointer-events: none; z-index: 1; }
+  #fx { flex: 1; min-height: 0; display: grid; grid-template: repeat(5, 1fr) / repeat(3, 1fr); gap: 8px; }
+  #fx button { touch-action: none; min-height: 0; font-weight: 600; padding: 4px; }
+  #lanes button, #keys button { touch-action: none; }
+  #lanes button.down, #keys button.down { outline: 3px solid var(--ink); outline-offset: -3px; }
   .row { display: flex; gap: 6px; }
   .row > button { flex: 1; min-width: 0; padding: 0 4px; }
   #lanes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -59,13 +83,22 @@
   #keys .oct.down { grid-column: 1; } #keys .oct.up { grid-column: 8; }
   #keys .sharp { background: #0b1214; }
   #keys [aria-pressed=true] { background: var(--c); }
-  #mix { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 8px; }
+  #mix { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(4, 1fr) auto; gap: 8px; }
   .strip { background: var(--panel); border-left: 6px solid var(--tc); border-radius: 8px; padding: 8px 12px; display: grid; grid-template: auto 1fr / 1fr auto; align-items: center; column-gap: 12px; min-height: 0; }
   .strip b { color: var(--tc); } .strip small { color: var(--dim); }
   .strip input { grid-column: 1 / 3; width: 100%; height: 44px; accent-color: var(--tc); margin: 0; }
   .strip button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); }
   dialog { border: 0; border-radius: 16px 16px 0 0; background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; margin: auto auto 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
   dialog::backdrop { background: rgb(0 0 0 / .55); }
+  #sounds { height: 88dvh; max-height: none; }
+  #sounds[open] { display: flex; flex-direction: column; gap: 10px; }
+  #sounds .top { display: flex; align-items: center; gap: 12px; } #sounds .top h2 { margin: 0; flex: 1; }
+  #strk button { color: var(--tc); border-color: var(--tc); } #strk button[aria-pressed=true] { background: var(--tc); color: var(--on); }
+  #engs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } #engs button { padding: 0 2px; font-size: 12px; min-width: 0; }
+  #about { color: var(--dim); margin: 0; min-height: 1.3em; }
+  #list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+  #list button { min-height: 50px; text-align: left; font-weight: 600; }
+  #list p { grid-column: 1 / 3; color: var(--dim); }
   dialog h2 { font-size: 18px; margin: 0 0 12px; }
   dialog .set { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px 12px; margin-bottom: 14px; }
   dialog input[type=range] { width: 100%; height: 44px; accent-color: var(--c); }
@@ -77,7 +110,12 @@
     header { grid-column: 1; } main { grid-column: 1; } nav { grid-column: 2; grid-row: 1 / 3; flex-direction: column; justify-content: center; }
     #steps { display: grid; grid-template: auto 1fr / 1.6fr 1fr; padding-bottom: 8px; } .surface { grid-row: 1 / 3; }
     #lanes { grid-template-columns: repeat(3, 1fr); } #start { max-width: 560px; }
-    #mix { grid-template: 1fr 1fr / 1fr 1fr; padding-bottom: 8px; }
+    #mix { grid-template: 1fr 1fr auto / 1fr 1fr; padding-bottom: 8px; } #bye { grid-column: 1 / 3; }
+    #fx { grid-template: repeat(3, 1fr) / repeat(5, 1fr); padding-bottom: 8px; }
+    #sounds { height: 100dvh; max-width: none; border-radius: 0; padding-top: 10px; }
+    #sounds[open] { display: grid; grid-template: auto auto 1fr / 1fr 1fr; gap: 8px 14px; }
+    #sounds .top { grid-column: 1 / 3; } #strk { grid-column: 1; } #engs { grid-area: 3 / 1; align-content: start; } #engs button { min-height: 40px; }
+    #about { grid-area: 2 / 2; align-self: center; } #list { grid-area: 3 / 2; }
     #start h1 { font-size: 22px; }
     #pages { display: grid; grid-template-columns: 1fr 1fr; } #pages select { grid-column: 1 / 3; } #pages button { min-height: 40px; }
     #steps { gap: 6px 8px; } #lanes button { min-height: 40px; }
@@ -86,8 +124,8 @@
 </head>
 <body>
 <header id="head" hidden>
-  <div class="who"><b id="tname"></b><span id="tinfo"></span></div>
-  <button id="bye">Disconnect</button>
+  <button class="who" id="sound"><b id="tname"></b><span id="tinfo"></span></button>
+  <button id="play" aria-label="Play"><i></i></button><button id="rec" aria-label="Record"><i></i></button>
 </header>
 <main>
   <section id="start">
@@ -97,23 +135,27 @@
     <button id="demo">Try it without an FM-1</button>
   </section>
   <section id="steps" hidden>
-    <div class="surface"><div id="grid"></div><div id="tracks"></div></div>
+    <div class="surface"><div id="grid"></div><div id="roll" hidden><div id="rkeys"></div><div id="rgrid"></div></div><div id="tracks"></div></div>
     <div>
       <div class="row" id="pages"></div>
     </div>
     <div><div id="lanes"></div><div id="keys"></div></div>
   </section>
+  <section id="fx" hidden></section>
   <section id="mix" hidden></section>
 </main>
 <nav id="nav" hidden>
-  <button data-view="steps">Steps</button><button data-view="mix">Mix</button>
+  <button data-view="steps">Steps</button><button data-view="roll">Roll</button><button data-view="fx">FX</button><button data-view="mix">Mix</button>
 </nav>
 <dialog id="sheet"><h2 id="stitle"></h2><div class="set">
   <span>Feel</span><div class="row"><button id="sacc">Accent</button><button id="sslide">Slide</button></div>
   <span id="snotel">Note</span><div class="row" id="snoter"><button id="sdown" aria-label="Note down">−</button><button id="snote" disabled></button><button id="sup" aria-label="Note up">+</button></div>
+  <span id="slenl">Length</span><div class="row" id="slenr"><button id="sshort" aria-label="Shorter">−</button><button id="slen" disabled></button><button id="slong" aria-label="Longer">+</button></div>
   <label for="schance">Chance <b id="schancev"></b></label><input type="range" id="schance" min="0" max="100" step="5">
   <span>Repeats</span><div class="row" id="srep"></div>
 </div><div class="row"><button id="sclear">Clear step</button><button id="sdone">Done</button></div></dialog>
+<dialog id="sounds"><div class="top"><h2>Choose a sound</h2><button id="sndone">Done</button></div>
+  <div class="row" id="strk"></div><div id="engs"></div><p id="about"></p><div id="list"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
 "use strict";
@@ -2276,17 +2318,42 @@ const moveNotes = (s0, d) => {
   if (on.some((n) => n + d < 0 || n + d > 127)) return s;
   s.notes = s.notes.map((n, k) => (k < s.n ? n + d : 0)); return s;
 };
+/* a note into the step beside what is there, or out of it (step_toggle); null: four are in already */
+function toggleNote(s0, note, mono) {
+  if (s0.time !== 0) return setNote(s0, note);
+  const s = copyStep(s0), on = s.notes.slice(0, s.n), k = on.indexOf(note);
+  if (k >= 0) { on.splice(k, 1); if (!on.length && !s.hit) return emptyStep(s0); }
+  else if (mono) { on.length = 0; on.push(note); }
+  else if (on.length === 4) return null;
+  else on.push(note);
+  s.n = on.length; s.notes = [...on, 0, 0, 0, 0].slice(0, 4);
+  return s;
+}
+/* a note step's length is itself and the TIE steps after it (ui.c, LEN) */
+function noteLen(steps, i, len) { let n = 1; while (i + n < len && steps[i + n] && steps[i + n].time === 1) n++; return n; }
+/* -> the steps to write for a new length: TIEs up to the next step that holds something, or RESTs where it got shorter */
+function lenEdits(steps, i, len, want) {
+  const cur = noteLen(steps, i, len), out = [];
+  for (let k = i + cur; k < Math.min(len, i + want); k++) { if (steps[k].n || steps[k].hit) break; const t = emptyStep(steps[k]); t.time = 1; out.push([k, t]); }
+  for (let k = i + Math.max(1, want); k < i + cur; k++) out.push([k, emptyStep(steps[k])]);
+  return out;
+}
+/* the step a cell belongs to: the TIEs of a note count as the note */
+function noteStart(steps, i) { let k = i; while (k > 0 && steps[k] && steps[k].time === 1) k--; return steps[k] && noteOn(steps[k]) ? k : -1; }
 /*TOUCH-END*/
 
 const $ = (id) => document.getElementById(id);
 const COL = ["#ff7f5f", "#f3c553", "#5fd8ad", "#79bbff"];
-const PID = { LVL: 0, LEN: 29, MUTE: 40 };              /* core.h: P_LEVEL, P_SLEN, P_MUTE */
+const CMD_TRANSPORT = 96, CMD_PLAYHEAD = 97; PUSH.add(CMD_PLAYHEAD);   /* this fork (EDITOR_PROTOCOL.md, the end) */
+const readState = (a) => ({ playing: !!(a[0] & 1), song: !!(a[0] & 2), counting: !!(a[0] & 4), ext: !!(a[0] & 8), rec: a[1], at: a.slice(2, 6) });
+const PID = { VOICE: 37, LVL: 0, LEN: 29, MUTE: 40 };              /* core.h: P_LEVEL, P_SLEN, P_MUTE */
 let dev = null, view = "steps", access = null, demo = false, wanted = false, connecting = false, lock = null;
 const ui = { page: 0, lane: 0, note: 48, oct: 4, sheet: -1 };
 
-function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3500); }
+function toast(msg) { ([...document.querySelectorAll("dialog")].find((x) => x.open) || document.body).append($("toast")); $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3500); }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const press = (e, on) => e.setAttribute("aria-pressed", on ? "true" : "false");
+const soundName = (t) => t.user || (dev.names[t.engine] || [])[t.preset] || engine(t);
 const T = () => dev.tracks[dev.sel];
 const engine = (t) => dev.info.engines[t.engine] || "";
 const isDrum = (t) => engine(t) === "DRUM";
@@ -2321,7 +2388,8 @@ async function connect(asDemo = false) {
     if (demo) await seedDemo(d);
     d.info = parse[CMD.INFO](await d.link.request(req.info(), { timeout: 600, retries: 3 }));
     if (d.info.ntrk !== 4) throw new Error("old firmware");
-    await d.link.request(req.watch(3));
+    d.tp = readState([0, 0, 0, 0, 0, 0]);
+    d.rem = !!((await d.link.request([CMD.WATCH, [7]]))[0] & 4);   /* play, record, live keys and FX: this fork's firmware */
     await readTracks(d);
     dev = d; wanted = !demo;
     show(); loadSteps();
@@ -2336,9 +2404,10 @@ async function connect(asDemo = false) {
 function disconnect(msg, keep = false) {
   if (!dev) return;
   const d = dev; dev = null; wanted = keep;
+  clearInterval(d.clock); letGo(d); for (const [e, b] of latched) { live(d, 4, e, 0); press(b, false); } latched.clear();
   d.link.close(); d.input.onmidimessage = null;
   if (lock) { lock.release().catch(() => {}); lock = null; }
-  if ($("sheet").open) $("sheet").close();
+  for (const x of ["sheet", "sounds"]) if ($(x).open) $(x).close();
   setHint(msg || HINT); show();
 }
 function onState(e) {
@@ -2358,7 +2427,7 @@ async function readTracks(d) {
   for (let i = 0; i < 4; i++) {
     const x = parse[CMD.TRACK_DUMP](await d.link.request(req.trackDump(i)), d.info);
     if (!d.names[x.engine]) d.names[x.engine] = parse[CMD.NAMES](await d.link.request(req.names(x.engine))).names;
-    d.tracks[i] = { ...(d.tracks[i] || { steps: Array(64).fill(null) }), engine: x.engine, preset: x.preset, level: t.tracks[i].level, mute: !!t.tracks[i].mute, len: x.p[PID.LEN] };
+    d.tracks[i] = { ...(d.tracks[i] || { steps: Array(64).fill(null) }), engine: x.engine, preset: x.preset, level: t.tracks[i].level, mute: !!t.tracks[i].mute, len: x.p[PID.LEN], voice: x.p[PID.VOICE] };
   }
 }
 /* the selected track's steps, the page on screen first */
@@ -2368,6 +2437,7 @@ async function loadSteps() {
     if (d !== dev || run !== d.load) return;
     if (!await fetchStep(tr, (first + k) % 64)) return;
   }
+  if (view === "roll" && d === dev) roll.centre();
 }
 async function fetchStep(tr, i) {
   const d = dev, key = tr + ":" + i, v = d.ver[key] || 0;
@@ -2399,13 +2469,18 @@ function reload(d) {                                    /* another sound, projec
 }
 function onPush(d, f) {
   if (d !== dev) return;
+  if (f.cmd === CMD_PLAYHEAD) { d.tp = readState(f.a); drawTransport(); return; }
   try {
     const x = parse[f.cmd](f.a);
-    if (f.cmd === CMD.RELOAD) reload(d);
+    if (f.cmd === CMD.RELOAD) {
+      if (d.mine) d.mine = false;                      /* the user preset this page loaded */
+      else if (x.track === d.sel) d.tracks[x.track].user = "";   /* a sound loaded on the FM-1 (it does not send a user preset's name) */
+      reload(d);
+    }
     else if (f.cmd === CMD.STEP_CHANGED) fetchStep(x.track, x.index);
     else if (f.cmd === CMD.TRACK_CHANGED || (f.cmd === CMD.CHANGED && x.scope === 0)) {
       const t = d.tracks[x.track ?? d.sel];
-      if (x.id === PID.LVL) t.level = x.value; else if (x.id === PID.MUTE) t.mute = !!x.value; else if (x.id === PID.LEN) t.len = x.value; else return;
+      if (x.id === PID.LVL) t.level = x.value; else if (x.id === PID.MUTE) t.mute = !!x.value; else if (x.id === PID.LEN) t.len = x.value; else if (x.id === PID.VOICE) t.voice = x.value; else return;
       draw();
     }
   } catch (e) { console.debug("push", e); }
@@ -2413,22 +2488,80 @@ function onPush(d, f) {
 setInterval(async () => {                               /* the FM-1 stops its live updates after 3 s of silence */
   const d = dev; if (!d || !d.link.idle) return;
   try {
-    if (d.stale || Date.now() - d.link.lastSent > 2500) { await d.link.request(req.watch(3)); d.stale = false; reload(d); }
+    if (d.stale || Date.now() - d.link.lastSent > 2500) { await d.link.request([CMD.WATCH, [7]]); d.stale = false; reload(d); }
     else await d.link.request(req.ping());
     d.missed = 0;
   } catch { if (d === dev && ++d.missed >= 3) disconnect("Lost the FM-1. Check the cable, then connect again."); }
 }, 1000);
 
+/* ---- play, record, live notes and FX ---- */
+const NEEDS = "This needs the new firmware. Install it on the FM-1 first, then connect again.";
+async function transport(...a) {
+  const d = dev;
+  if (demo) { demoTransport(d, a); return true; }
+  const x = await ask([CMD_TRANSPORT, a]);
+  if (!x || d !== dev) return false;
+  if (x[1]) toast(x[1] === 1 ? "The FM-1 follows an external clock, so start that one, or set its clock to INT." : "Stop the song to record.");
+  d.tp = readState(x.slice(2)); drawTransport();
+  return !x[1];
+}
+function demoTransport(d, [op, tr, on]) {
+  const go = (x) => { d.tp = { ...d.tp, ...x }; drawTransport(); };
+  if (op === 3) return go({ rec: on ? d.tp.rec | 1 << tr : d.tp.rec & ~(1 << tr) });
+  clearInterval(d.clock); let n = 0;
+  go({ playing: op === 1, at: [0, 0, 0, 0] });
+  if (op === 1) d.clock = setInterval(() => { n++; go({ at: d.tracks.map((t) => n % t.len) }); }, 125);
+}
+const rolling = () => dev.tp.playing || dev.tp.counting || dev.tp.song;
+const canPlay = () => { if (dev.rem || demo) return true; toast(NEEDS); return false; };
+$("play").onclick = () => { if (canPlay()) transport(rolling() ? 2 : 1); };
+$("rec").onclick = async () => {
+  if (!canPlay()) return;
+  const on = dev.tp.rec >> dev.sel & 1;
+  if (await transport(3, dev.sel, on ? 0 : 1) && !on && !rolling()) transport(1);
+};
+/* notes and FX go as short messages, past the request queue; what is down is let go on any way out */
+const down = new Map();                                 /* pointer -> [channel, number, element] */
+const live = (d, ch, n, v) => { if (d && d.rem && !demo) try { d.output.send([0xA0 | ch, n, v]); } catch { /* unplugged */ } };
+function letGo(d = dev) { for (const [, [ch, n, e]] of down) { live(d, ch, n, 0); e.classList.remove("down"); press0(e); } down.clear(); }
+const press0 = (e) => { if (e.dataset.fx) press(e, false); };
+const held = (ch, n) => [...down.values()].some((x) => x[0] === ch && x[1] === n);
+function playable(b, what, pick) {
+  b.onpointerdown = (e) => {
+    if (!dev || e.button) return;
+    pick?.(); const [ch, n] = what(); live(dev, ch, n, ch < 4 ? 100 : 127);
+    down.set(e.pointerId, [ch, n, b]); b.classList.add("down");
+    try { b.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+  };
+  b.onpointerup = b.onpointercancel = (e) => {
+    const x = down.get(e.pointerId); if (!x) return;
+    down.delete(e.pointerId); if (!held(x[0], x[1])) live(dev, x[0], x[1], 0); b.classList.remove("down");
+  };
+  b.oncontextmenu = (e) => e.preventDefault();
+  b.onkeydown = (e) => { if ((e.key === " " || e.key === "Enter") && !e.repeat) { e.preventDefault(); pick?.(); } };
+}
+addEventListener("blur", () => letGo());
+function drawTransport() {
+  if (!dev) return;
+  const t = dev.tp, on = rolling();
+  press($("play"), on); $("play").setAttribute("aria-label", on ? "Stop" : "Play");
+  press($("rec"), !!(t.rec >> dev.sel & 1)); $("rec").classList.toggle("count", t.counting);
+  const at = t.playing ? t.at[dev.sel] : -1;
+  cells.forEach((b, k) => b.classList.toggle("now", ui.page * 16 + k === at));
+  roll.head(at);
+}
+
 /* ---- drawing ---- */
 function show() {
   $("start").hidden = !!dev; $("head").hidden = $("nav").hidden = !dev;
-  $("steps").hidden = !dev || view !== "steps"; $("mix").hidden = !dev || view !== "mix";
-  if (dev) draw();
+  const ed = view === "steps" || view === "roll";
+  $("steps").hidden = !dev || !ed; $("grid").hidden = view !== "steps"; $("roll").hidden = view !== "roll"; $("fx").hidden = !dev || view !== "fx"; $("mix").hidden = !dev || view !== "mix";
+  if (dev) { draw(); if (view === "roll") roll.centre(); }
 }
 function draw() {
   const t = T(), drum = isDrum(t);
   document.documentElement.style.setProperty("--c", COL[dev.sel]);
-  $("tname").textContent = `${dev.sel + 1}  ${dev.names[t.engine][t.preset] || engine(t)}`;
+  $("tname").textContent = `${dev.sel + 1}  ${soundName(t)}`;
   $("tinfo").textContent = (demo ? "Demo · " : "") + `${engine(t)} · ${t.len} steps`;
   for (const b of $("nav").children) press(b, b.dataset.view === view);
   trackBtns.forEach((b, i) => {
@@ -2437,16 +2570,20 @@ function draw() {
   });
   pageBtns.forEach((b, i) => { press(b, i === ui.page); b.style.opacity = i * 16 < t.len || i === ui.page ? 1 : .45; });
   lenSel.replaceChildren(...[...new Set([16, 32, 48, 64, t.len])].sort((a, b) => a - b).map((n) => el("option", { value: n, textContent: `${n} steps`, selected: n === t.len })));
+  $("sound").setAttribute("aria-label", `Track ${dev.sel + 1}, ${soundName(t)}. Choose a sound`);
+  if ($("sounds").open) drawSounds();
   $("lanes").hidden = !drum; $("keys").hidden = drum;
   laneBtns.forEach((b, l) => press(b, l === ui.lane));
   keyBtns.forEach((b, k) => { const n = (ui.oct + 1) * 12 + k; press(b, n === ui.note); b.textContent = noteName(n); });
   for (let k = 0; k < 16; k++) drawStep(ui.page * 16 + k);
+  roll.soon(); drawTransport();
   dev.tracks.forEach((x, i) => {
-    const s = strips[i]; s.name.textContent = `${i + 1}  ${dev.names[x.engine][x.preset] || engine(x)}`; s.eng.textContent = engine(x);
+    const s = strips[i]; s.name.textContent = `${i + 1}  ${soundName(x)}`; s.eng.textContent = engine(x);
     if (!s.drag) s.level.value = x.level; press(s.mute, x.mute);
   });
 }
 function drawStep(i) {
+  roll.soon();
   if (Math.floor(i / 16) !== ui.page) return;
   const b = cells[i % 16], t = T(), s = t.steps[i], drum = isDrum(t);
   const on = !!s && (drum ? laneOn(s, ui.lane) : noteOn(s)), tie = !!s && s.time === 1;
@@ -2468,8 +2605,15 @@ function drawStep(i) {
 function tap(i) {
   const s = T().steps[i]; if (!s) return;               /* not read yet */
   if (isDrum(T())) edit(dev.sel, i, setLane(s, ui.lane, !laneOn(s, ui.lane)));
-  else edit(dev.sel, i, s.time !== REST && (noteOn(s) || s.time === 1) ? emptyStep(s) : setNote(s, ui.note));
+  else if (noteOn(s) || s.time === 1) erase(i);
+  else edit(dev.sel, i, setNote(s, ui.note));
 }
+/* a step's notes out, and the TIEs that held them */
+function erase(i) {
+  const st = T().steps, n = noteLen(st, i, T().len), tr = dev.sel;
+  for (let k = i; k < i + n; k++) edit(tr, k, emptyStep(st[k]));
+}
+const lengthen = (i, want) => { for (const [k, x] of lenEdits(T().steps, i, T().len, want)) edit(dev.sel, k, x); };
 function hold(i) {
   const s = T().steps[i]; if (!s) return;
   if (isDrum(T()) ? !laneOn(s, ui.lane) : !noteOn(s)) edit(dev.sel, i, isDrum(T()) ? setLane(s, ui.lane, true) : setNote(s, ui.note));
@@ -2489,19 +2633,20 @@ const cells = Array.from({ length: 16 }, (_, k) => {
   b.onkeydown = (e) => { if (e.repeat) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); tap(at()); } else if (e.key === "e") hold(at()); };
   $("grid").append(b); return b;
 });
+async function selectTrack(i) {
+  if (i === dev.sel) return;
+  dev.sel = i; dev.load++; ui.page = Math.min(ui.page, Math.ceil(T().len / 16) - 1); ui.eng = T().user ? -1 : T().engine; draw(); if (view === "roll") roll.centre();
+  const d = dev, a = await ask(req.track(i));           /* (no key: its place among queued sound loads matters) */
+  if (a && d === dev && d.sel === i) loadSteps();
+}
 const trackBtns = COL.map((c, i) => {
   const b = el("button", {}, String(i + 1), el("small")); b.style.setProperty("--tc", c);
-  b.onclick = async () => {
-    if (i === dev.sel) return;
-    dev.sel = i; dev.load++; ui.page = Math.min(ui.page, Math.ceil(T().len / 16) - 1); draw();
-    const d = dev, a = await ask(req.track(i), { key: "track" });
-    if (a && d === dev && d.sel === i) loadSteps();
-  };
+  b.onclick = () => selectTrack(i);
   $("tracks").append(b); return b;
 });
 const pageBtns = [0, 1, 2, 3].map((p) => {
   const b = el("button", { textContent: `${p * 16 + 1}–${p * 16 + 16}` });
-  b.onclick = () => { ui.page = p; draw(); if (p * 16 >= T().len) toast(`These steps are past the end. The pattern is ${T().len} steps long.`); };
+  b.onclick = () => { ui.page = p; draw(); roll.page(p); if (p * 16 >= T().len) toast(`These steps are past the end. The pattern is ${T().len} steps long.`); };
   $("pages").append(b); return b;
 });
 const lenSel = el("select"); lenSel.setAttribute("aria-label", "Pattern length"); $("pages").append(lenSel);
@@ -2512,18 +2657,18 @@ lenSel.onchange = async () => {
   draw();
 };
 const laneBtns = ["Kick", "Snare", "Clap", "Closed", "Open", "Tom", "Rim", "Bell"].map((n, l) => {
-  const b = el("button", { textContent: n }); b.onclick = () => { ui.lane = l; draw(); }; $("lanes").append(b); return b;
+  const b = el("button", { textContent: n }); playable(b, () => [dev.sel, LANE_NOTE[l]], () => { ui.lane = l; draw(); }); $("lanes").append(b); return b;
 });
 const octBtn = (txt, d, cls) => {
   const b = el("button", { textContent: txt, className: "oct " + cls });
   b.setAttribute("aria-label", d < 0 ? "Octave down" : "Octave up");
-  b.onclick = () => { const o = Math.max(0, Math.min(8, ui.oct + d)); ui.note += (o - ui.oct) * 12; ui.oct = o; draw(); };
+  b.onclick = () => { const o = Math.max(0, Math.min(8, ui.oct + d)); ui.note += (o - ui.oct) * 12; ui.oct = o; draw(); if (view === "roll") roll.centre(true); };
   $("keys").append(b);
 };
 octBtn("Oct −", -1, "down");
 const keyBtns = NOTE_NAMES.map((n, k) => {
   const b = el("button", { className: n.includes("#") ? "sharp" : "" });
-  b.onclick = () => { ui.note = (ui.oct + 1) * 12 + k; draw(); }; $("keys").append(b);
+  playable(b, () => [dev.sel, Math.min(127, (ui.oct + 1) * 12 + k)], () => { ui.note = Math.min(127, (ui.oct + 1) * 12 + k); draw(); }); $("keys").append(b);
   b.style.gridRow = k < 6 ? 1 : 2; b.style.gridColumn = 2 + k % 6; return b;
 });
 ui.note = (ui.oct + 1) * 12;
@@ -2538,7 +2683,184 @@ const strips = COL.map((c, i) => {
   o.mute.onclick = () => { dev.tracks[i].mute = !dev.tracks[i].mute; draw(); send(); };
   $("mix").append(box); return o;
 });
+$("mix").append(el("button", { id: "bye", textContent: "Disconnect" }));
+["Repeat 1/8", "Repeat 1/16", "Repeat 1/32", "Reverse", "Low-pass", "High-pass", "Tape stop", "Freeze", "Octave up", "Octave down", "Flanger", "Phaser", "Reverb throw", "Echo throw"].forEach((n, e) => {
+  const b = el("button", { textContent: n }); b.dataset.fx = 1; $("fx").append(b);
+  playable(b, () => [4, e]);
+  const pd = b.onpointerdown, pu = b.onpointerup;
+  b.onpointerdown = (ev) => {
+    if (!dev || !canPlay()) return;
+    if (demo) toast("The demo makes no sound. With an FM-1 this effect plays while you hold it.");
+    if (latched.has(e)) { latched.delete(e); live(dev, 4, e, 0); press(b, false); return; }   /* a latched one: off */
+    pd(ev); press(b, true);
+  };
+  b.onpointerup = b.onpointercancel = (ev) => {
+    if (latch && down.has(ev.pointerId)) { down.delete(ev.pointerId); b.classList.remove("down"); latched.set(e, b); return; }
+    if (down.has(ev.pointerId)) press(b, false);
+    pu(ev);
+  };
+});
+const latched = new Map(); let latch = false;
+const lbtn = el("button", { textContent: "Latch" }); $("fx").append(lbtn); press(lbtn, false);
+const unlatch = () => { for (const [e, b] of latched) { live(dev, 4, e, 0); press(b, false); } latched.clear(); };
+lbtn.onclick = () => { latch = !latch; press(lbtn, latch); if (!latch) unlatch(); };
 for (const b of $("nav").children) b.onclick = () => { view = b.dataset.view; show(); };
+
+/* ---- the roll: pitches (or a DRUM track's lanes) by steps ---- */
+const roll = (() => {
+  const box = $("roll"), keys = $("rkeys"), grid = $("rgrid"), KW = 40;
+  const head = el("div", { id: "rph", hidden: true });
+  let cw = 30, rh = 28, rows = 0, sig = "", due = 0, touched = 0, drag = null;
+  const drum = () => isDrum(T());
+  const noteAt = (r) => 127 - r, rowOf = (n) => 127 - n;
+  function layout() {
+    const w = box.clientWidth, h = box.clientHeight, d = drum(), len = T().len;
+    cw = Math.max(26, Math.floor((w - KW) / (w > 480 ? 16 : 8))); rh = d ? Math.max(30, Math.floor(h / 8)) : 28;
+    const now = [w, h, d, len, dev.sel].join();
+    if (now === sig) return;
+    sig = now; rows = d ? 8 : 128;
+    keys.replaceChildren(...Array.from({ length: rows }, (_, r) => {
+      const n = noteAt(r), x = el("div", { textContent: d ? laneBtns[r].textContent : n % 12 === 0 || rh > 24 ? noteName(n) : "", className: !d && NOTE_NAMES[n % 12].includes("#") ? "sharp" : "" });
+      x.style.height = rh + "px"; return x;
+    }));
+    grid.style.width = len * cw + "px"; grid.style.height = rows * rh + "px";
+    const line = "var(--line)", lines = [`linear-gradient(90deg, #6d8488 1px, transparent 1px) 0 0 / ${cw * 4}px 100%`, `linear-gradient(90deg, ${line} 1px, transparent 1px) 0 0 / ${cw}px 100%`,
+      `linear-gradient(transparent ${rh - 1}px, ${line} 0) 0 0 / 100% ${rh}px`];
+    if (!d) {                                           /* the black keys' rows darker; row 0 is G9 */
+      const stops = Array.from({ length: 12 }, (_, r) => { const c = NOTE_NAMES[noteAt(r) % 12].includes("#") ? "#0b1214" : "transparent"; return `${c} ${r * rh}px ${(r + 1) * rh}px`; });
+      lines.push(`linear-gradient(${stops.join(",")}) 0 0 / 100% ${rh * 12}px`);
+    }
+    grid.style.background = lines.join(",");
+  }
+  function paint() {
+    due = 0;
+    if (!dev || view !== "roll") return;
+    layout();
+    const t = T(), d = drum(), out = [head];
+    const put = (i, r, n, s, acc, name) => {
+      const e = el("div", { className: "note" + (acc ? " acc" : ""), textContent: name });
+      Object.assign(e.style, { left: i * cw + 1 + "px", top: r * rh + 1 + "px", width: n * cw - 2 + "px", height: rh - 3 + "px", opacity: s.chance < 100 ? .4 + s.chance / 170 : 1 });
+      out.push(e);
+    };
+    for (let i = 0; i < t.len; i++) {
+      const s = t.steps[i]; if (!s || s.time !== 0) continue;
+      if (d) { for (let l = 0; l < 8; l++) if (laneOn(s, l)) put(i, l, 1, s, laneAcc(s, l), s.ratchet > 1 ? "×" + s.ratchet : ""); continue; }
+      const n = noteLen(t.steps, i, t.len);
+      for (const p of s.notes.slice(0, s.n)) {
+        put(i, rowOf(p), n, s, s.flags & 1, s.ratchet > 1 ? "×" + s.ratchet : "");
+        const g = el("div", { className: "grip" }); g.dataset.i = i;
+        Object.assign(g.style, { left: (i + n) * cw - 13 + "px", top: rowOf(p) * rh + "px", height: rh + "px" });
+        out.push(g);
+      }
+    }
+    if (drag) return;                                   /* (a grip under a finger stays; painted when it lets go) */
+    grid.replaceChildren(...out);
+  }
+  const soon = () => { if (!due) due = requestAnimationFrame(paint); };
+  const at = (e) => { const b = grid.getBoundingClientRect(); return { i: Math.floor((e.clientX - b.left) / cw), r: Math.floor((e.clientY - b.top) / rh) }; };
+  function blip(n) { const d = dev, tr = d.sel; if (d.tp.playing) return; live(d, tr, n, 100); setTimeout(() => live(d, tr, n, 0), 160); }
+  function tapAt({ i, r }) {
+    const t = T(), s = t.steps[i]; if (!s || i >= t.len || r < 0 || r >= rows) return;
+    if (drum()) { const on = !laneOn(s, r); edit(dev.sel, i, setLane(s, r, on)); if (on) blip(LANE_NOTE[r]); return; }
+    const n = noteAt(r), k = noteStart(t.steps, i);
+    if (k >= 0 && t.steps[k].notes.slice(0, t.steps[k].n).includes(n)) {   /* on a note, anywhere along it: out */
+      const x = toggleNote(t.steps[k], n);
+      if (x.time === REST) erase(k); else edit(dev.sel, k, x);
+      return;
+    }
+    const x = toggleNote(s, n, t.voice > 0);
+    if (!x) { toast("A step holds up to four notes."); return; }
+    edit(dev.sel, i, x); blip(n);
+  }
+  let p = null;
+  const drop = () => { if (p) clearTimeout(p.t); p = null; };
+  grid.onpointerdown = (e) => {
+    if (e.button || !dev) return; touched = Date.now();
+    const g = e.target.closest(".grip");
+    if (g) { drag = { i: +g.dataset.i, id: e.pointerId, n: 0 }; grid.setPointerCapture(e.pointerId); return; }
+    const w = at(e); drop();
+    p = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+      p = null; if (!dev) return; const st = T().steps;
+      if (drum()) { if (w.r < 8 && st[w.i] && laneOn(st[w.i], w.r)) { ui.lane = w.r; draw(); hold(w.i); } }
+      else { const k = noteStart(st, w.i); if (k >= 0) hold(k); }
+    }, 420) };
+  };
+  grid.onpointermove = (e) => {
+    if (drag && e.pointerId === drag.id) {
+      const b = grid.getBoundingClientRect(), n = Math.max(1, Math.round((e.clientX - b.left) / cw) - drag.i);
+      if (n !== drag.n) { drag.n = n; lengthen(drag.i, n); const keep = drag; drag = null; paint(); drag = keep; }
+    } else if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 9) drop();
+  };
+  grid.onpointerup = (e) => { if (drag) { drag = null; soon(); return; } if (p) { drop(); tapAt(at(e)); } };
+  grid.onpointercancel = () => { drag = null; drop(); soon(); };
+  grid.oncontextmenu = (e) => e.preventDefault();
+  box.addEventListener("scroll", () => { if (p) drop(); }, { passive: true });
+  addEventListener("resize", soon);
+  return { soon,
+    head(i) {
+      head.hidden = i < 0; if (i < 0) return;
+      head.style.left = i * cw + "px"; head.style.width = cw + "px";
+      if (view === "roll" && Date.now() - touched > 2500) {       /* follow it, unless a hand is at work */
+        const see = box.clientWidth - KW, x = i * cw; if (x < box.scrollLeft || x + cw > box.scrollLeft + see) box.scrollLeft = Math.floor(x / (cw * 4)) * cw * 4;
+      }
+    },
+    page(k) { touched = Date.now(); box.scrollLeft = k * 16 * cw; },
+    centre(oct) {                                       /* on the track's notes, else on the keys' octave */
+      layout(); if (drum()) { box.scrollTop = 0; return; }
+      const all = oct ? [] : T().steps.slice(0, T().len).filter((s) => s && s.time === 0).flatMap((s) => s.notes.slice(0, s.n));
+      const mid = all.length ? (Math.min(...all) + Math.max(...all)) / 2 : (ui.oct + 1) * 12 + 6;
+      box.scrollTop = (127 - mid) * rh - box.clientHeight / 2; paint();
+    } };
+})();
+
+/* ---- sounds: the engines in the FM-1's order, their presets, then the user's own ---- */
+const ABOUT = { ANALOG: "Classic analog synth", FM6: "Six-operator FM, DX style", PHASE: "Phase distortion synth", LOFI: "Chip and game sounds",
+  SAMPLE: "Piano, flute, sax and your samples", VOICE: "Choirs and talking synths", TRIO: "Three-voice retro synth", WHEEL: "Tonewheel organ",
+  GRAIN: "Grain clouds and textures", PHYS: "Struck, plucked and bowed", NOISE: "Wind, rain and noise", SLICE: "Chopped-up loops",
+  DRUM: "Drum kits", LADDER: "Moog-style bass and lead", P5: "Prophet-style poly synth" };
+const strkBtns = COL.map((c, i) => { const b = el("button", { textContent: i + 1 }); b.style.setProperty("--tc", c); b.setAttribute("aria-label", `Track ${i + 1}`); b.onclick = () => selectTrack(i); $("strk").append(b); return b; });
+async function openSounds() {
+  const d = dev; ui.eng = T().user ? -1 : T().engine;
+  $("sounds").showModal(); drawSounds();
+  try { const all = await bank.list((r, o) => d.link.request(r, o)); d.bank = all.slots.filter((x) => x.used); } catch { d.bank = d.bank || []; }
+  if (d === dev && $("sounds").open) drawSounds();
+}
+async function pickEngine(e) {
+  const d = dev; ui.eng = e; drawSounds(); $("list").scrollTop = 0;
+  if (e < 0 || d.names[e]) return;
+  const a = await ask(req.names(e));
+  if (a && d === dev) { d.names[e] = parse[CMD.NAMES](a).names; if ($("sounds").open) drawSounds(); }
+}
+/* TRACK first: the load goes to the selected track, and the FM-1 may have moved on */
+async function loadSound(e, k, name) {
+  const d = dev, tr = d.sel, x = d.tracks[tr], run = x.run = (x.run || 0) + 1;
+  if (e < 0) x.user = name; else { x.user = ""; x.engine = e; x.preset = k; }
+  draw();
+  ask(req.track(tr));
+  let done;
+  if (e < 0) { d.mine = true; const a = await ask(req.upLoad(k), { timeout: 1000 }); done = a && !parse[CMD.UP_LOAD](a).rc; if (!done) { d.mine = false; if (a) toast("That sound couldn't be loaded."); } }
+  else done = await ask(req.preset(e, k), { key: "sound" + tr });
+  if (d !== dev || x.run !== run) return;
+  if (!done) x.user = "";
+  reload(d);                                            /* what the FM-1 holds now */
+  if (done && !d.told) { d.told = true; toast("Your steps stay. To get the old sound back, hold SAVE on the FM-1."); }
+}
+function drawSounds() {
+  const t = T(), mine = dev.bank || [], e = ui.eng;
+  strkBtns.forEach((b, i) => press(b, i === dev.sel));
+  const chip = (id, name) => { const b = el("button", { textContent: name }); press(b, id === e); b.onclick = () => pickEngine(id); return b; };
+  $("engs").replaceChildren(...engineOrder(dev.info.engines).map((i) => chip(i, dev.info.engines[i])), chip(-1, "My sounds"));
+  $("about").textContent = e < 0 ? "Sounds you saved on the FM-1" : ABOUT[dev.info.engines[e]] || "";
+  const item = (name, on, go) => { const b = el("button", { textContent: name }); press(b, on); b.onclick = go; return b; };
+  const names = dev.names[e];
+  $("list").replaceChildren(...(e < 0
+    ? mine.length ? mine.map((m) => item(m.name, t.user === m.name, () => loadSound(-1, m.slot, m.name))) : [el("p", { textContent: "Nothing here yet. Save a sound on the FM-1 and it will show up here." })]
+    : !names ? [el("p", { textContent: "Reading…" })]
+    : names.map((n, k) => [n, k]).filter(([, k]) => aliasOf(names, k) === k).map(([n, k]) => item(n, !t.user && t.engine === e && t.preset === k, () => loadSound(e, k, n)))));
+}
+$("sound").onclick = openSounds;
+$("sndone").onclick = () => $("sounds").close();
+$("sounds").onclick = (e) => { if (e.target === $("sounds")) $("sounds").close(); };
 
 /* the held step */
 const S = () => T().steps[ui.sheet];
@@ -2548,6 +2870,7 @@ function drawSheet() {
   const s = S(), drum = isDrum(T()); if (!s) return;
   $("stitle").textContent = `Step ${ui.sheet + 1}` + (drum ? `, ${laneBtns[ui.lane].textContent}` : "");
   press($("sacc"), drum ? laneAcc(s, ui.lane) : !!(s.flags & 1)); press($("sslide"), !!(s.flags & 2));
+  $("slen").textContent = drum ? "" : noteLen(T().steps, ui.sheet, T().len); $("slenl").hidden = $("slenr").hidden = drum;
   $("sslide").hidden = $("snotel").hidden = $("snoter").hidden = drum;
   $("snote").textContent = s.notes.slice(0, s.n).map(noteName).join(" ") || "–";
   $("schance").value = s.chance; $("schancev").textContent = s.chance + "%";
@@ -2557,8 +2880,10 @@ $("sacc").onclick = () => { const s = S(); if (isDrum(T())) change(setLaneAcc(s,
 $("sslide").onclick = () => change({ ...copyStep(S()), flags: S().flags ^ 2 });
 $("sdown").onclick = () => change(moveNotes(S(), -1));
 $("sup").onclick = () => change(moveNotes(S(), 1));
+$("sshort").onclick = () => { lengthen(ui.sheet, noteLen(T().steps, ui.sheet, T().len) - 1 || 1); drawSheet(); };
+$("slong").onclick = () => { lengthen(ui.sheet, noteLen(T().steps, ui.sheet, T().len) + 1); drawSheet(); };
 $("schance").oninput = () => { const s = copyStep(S()); s.chance = +$("schance").value; if (s.cond != null) s.cond = 0; change(s); };
-$("sclear").onclick = () => { change(isDrum(T()) ? setLane(S(), ui.lane, false) : emptyStep(S())); $("sheet").close(); };
+$("sclear").onclick = () => { isDrum(T()) ? change(setLane(S(), ui.lane, false)) : erase(ui.sheet); $("sheet").close(); };
 $("sdone").onclick = () => $("sheet").close();
 $("sheet").onclick = (e) => { if (e.target === $("sheet")) $("sheet").close(); };
 $("sheet").onclose = () => { ui.sheet = -1; };
