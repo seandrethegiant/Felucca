@@ -118,6 +118,30 @@ else {
     Math.min(...[...document.querySelectorAll("#grid button")].map((x) => Math.min(x.offsetWidth, x.offsetHeight)))]);
   ok(over[0] <= 0 && over[1] <= 0 && over[2] >= 44, "sideways: nothing cut off, steps at least 44 px", over);
   await pg.setViewportSize({ width: 384, height: 730 });
+  /* sounds */
+  const has = async (t) => (await say("P " + t)).split(" ").map(Number), before = (await get(0, 0)).join();
+  await say("s 1"); await say("U 3"); await say("s 0"); await pass(); await pg.waitForTimeout(300);
+  const kept = await has(1), step = (await get(1, 1)).join();
+  await pg.tap("#sound");
+  ok((await pg.locator("#engs button").allTextContents()).join() === "ANALOG,FM6,PHASE,LOFI,SAMPLE,VOICE,TRIO,WHEEL,GRAIN,PHYS,NOISE,SLICE,DRUM,LADDER,P5,My sounds", "every engine is offered");
+  await pg.waitForTimeout(200); await shot("sounds");
+  await pg.locator("#list button", { hasText: "70 KIT" }).tap();
+  await till(async () => { const p = await has(0); return p[0] === 10 && p[1] === 4 && p[2] === 25 && (await get(0, 0)).join() === before; }, "the 70 kit loads; the steps and the level stay");
+  await pg.locator("#strk button").nth(1).tap();
+  await pg.locator("#engs button", { hasText: "P5" }).tap(); await pg.locator("#list button", { hasText: "SYNC LEAD" }).tap();
+  await pg.locator("#strk button").nth(3).tap();
+  await pg.locator("#engs button", { hasText: "LADDER" }).tap(); await pg.locator("#list button", { hasText: "SQUELCH" }).tap();
+  await till(async () => (await has(1)).slice(0, 2).join() === "16,1" && (await has(3)).slice(0, 2).join() === "15,4" && (await has(0)).slice(0, 2).join() === "10,4"
+    && (await get(1, 1)).join() === step, "sounds go to the track they were picked for");
+  await pg.locator("#strk button").nth(1).tap(); await pg.locator("#engs button", { hasText: "My sounds" }).tap();
+  await pg.locator("#list button", { hasText: "MY BASS" }).tap();
+  await till(async () => (await has(1)).join() === kept.join(), "a saved sound comes back as it was");
+  await pass(); await pg.waitForTimeout(300);
+  ok(/MY BASS/.test(await pg.locator("#tname").textContent()), "and shows its name");
+  await say("e 1 16 0"); await pass(); await pg.waitForTimeout(300);
+  ok(/BRASS/.test(await pg.locator("#tname").textContent()), "a sound picked on the FM-1 shows on the page");
+  await pg.setViewportSize({ width: 780, height: 360 }); await pg.locator("#engs button", { hasText: "P5" }).tap(); await shot("sounds-wide"); await pg.setViewportSize({ width: 384, height: 730 });
+  await pg.tap("#sndone"); await shot("steps2");
   dead = true;
   await till(() => pg.locator("#start").isVisible(), "a dead cable ends the session");
   dead = false;

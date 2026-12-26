@@ -21,6 +21,8 @@ full framebuffer to send, and a 240x240 picture is a poor touch surface.
 - Hold: accent (the lane's on DRUM), slide, chance, repeats, note up / down.
 - Nudge and condition set on the FM-1 survive an edit; clearing a step resets them.
 - Mix: level and mute of all four tracks.
+- Sounds (2026-12-26): any engine and factory preset, or a sound saved on the FM-1, on any track. The steps, level and arp
+  stay (the firmware's sound load); recorded knob moves go; SAVE held on the FM-1 undoes the last load.
 - The FM-1's reply is the truth: the page shows a tap at once, then what the FM-1 holds.
 - Chrome on Android or a computer, https or localhost. No Web MIDI: say so. A demo without the hardware.
 - Built by `make_site.py` to `webapp/touch/`; the protocol comes from `editor.html`, not a copy.

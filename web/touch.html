@@ -19,7 +19,8 @@
   button { touch-action: manipulation; }
   :focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
   header { display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
-  header .who { flex: 1; min-width: 0; }
+  header .who { flex: 1; min-width: 0; text-align: left; padding: 5px 34px 5px 12px; position: relative; border-color: var(--c); }
+  header .who::after { content: ""; position: absolute; right: 15px; top: 50%; width: 9px; height: 9px; border: solid var(--c); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); }
   header b, header span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   header b { font-size: 18px; color: var(--c); }
   header span { font-size: 13px; color: var(--dim); }
@@ -66,6 +67,15 @@
   .strip button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); }
   dialog { border: 0; border-radius: 16px 16px 0 0; background: var(--panel); color: var(--ink); width: 100%; max-width: 560px; margin: auto auto 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
   dialog::backdrop { background: rgb(0 0 0 / .55); }
+  #sounds { height: 88dvh; max-height: none; }
+  #sounds[open] { display: flex; flex-direction: column; gap: 10px; }
+  #sounds .top { display: flex; align-items: center; gap: 12px; } #sounds .top h2 { margin: 0; flex: 1; }
+  #strk button { color: var(--tc); border-color: var(--tc); } #strk button[aria-pressed=true] { background: var(--tc); color: var(--on); }
+  #engs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } #engs button { padding: 0 2px; font-size: 12px; min-width: 0; }
+  #about { color: var(--dim); margin: 0; min-height: 1.3em; }
+  #list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
+  #list button { min-height: 50px; text-align: left; font-weight: 600; }
+  #list p { grid-column: 1 / 3; color: var(--dim); }
   dialog h2 { font-size: 18px; margin: 0 0 12px; }
   dialog .set { display: grid; grid-template-columns: 84px 1fr; align-items: center; gap: 10px 12px; margin-bottom: 14px; }
   dialog input[type=range] { width: 100%; height: 44px; accent-color: var(--c); }
@@ -78,6 +88,10 @@
     #steps { display: grid; grid-template: auto 1fr / 1.6fr 1fr; padding-bottom: 8px; } .surface { grid-row: 1 / 3; }
     #lanes { grid-template-columns: repeat(3, 1fr); } #start { max-width: 560px; }
     #mix { grid-template: 1fr 1fr / 1fr 1fr; padding-bottom: 8px; }
+    #sounds { height: 100dvh; max-width: none; border-radius: 0; padding-top: 10px; }
+    #sounds[open] { display: grid; grid-template: auto auto 1fr / 1fr 1fr; gap: 8px 14px; }
+    #sounds .top { grid-column: 1 / 3; } #strk { grid-column: 1; } #engs { grid-area: 3 / 1; align-content: start; } #engs button { min-height: 40px; }
+    #about { grid-area: 2 / 2; align-self: center; } #list { grid-area: 3 / 2; }
     #start h1 { font-size: 22px; }
     #pages { display: grid; grid-template-columns: 1fr 1fr; } #pages select { grid-column: 1 / 3; } #pages button { min-height: 40px; }
     #steps { gap: 6px 8px; } #lanes button { min-height: 40px; }
@@ -86,7 +100,7 @@
 </head>
 <body>
 <header id="head" hidden>
-  <div class="who"><b id="tname"></b><span id="tinfo"></span></div>
+  <button class="who" id="sound"><b id="tname"></b><span id="tinfo"></span></button>
   <button id="bye">Disconnect</button>
 </header>
 <main>
@@ -114,6 +128,8 @@
   <label for="schance">Chance <b id="schancev"></b></label><input type="range" id="schance" min="0" max="100" step="5">
   <span>Repeats</span><div class="row" id="srep"></div>
 </div><div class="row"><button id="sclear">Clear step</button><button id="sdone">Done</button></div></dialog>
+<dialog id="sounds"><div class="top"><h2>Choose a sound</h2><button id="sndone">Done</button></div>
+  <div class="row" id="strk"></div><div id="engs"></div><p id="about"></p><div id="list"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script>
 "use strict";
@@ -171,9 +187,10 @@ const PID = { LVL: 0, LEN: 29, MUTE: 40 };              /* core.h: P_LEVEL, P_SL
 let dev = null, view = "steps", access = null, demo = false, wanted = false, connecting = false, lock = null;
 const ui = { page: 0, lane: 0, note: 48, oct: 4, sheet: -1 };
 
-function toast(msg) { $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3500); }
+function toast(msg) { ([...document.querySelectorAll("dialog")].find((x) => x.open) || document.body).append($("toast")); $("toast").textContent = msg; $("toast").hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { $("toast").hidden = true; }, 3500); }
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const press = (e, on) => e.setAttribute("aria-pressed", on ? "true" : "false");
+const soundName = (t) => t.user || (dev.names[t.engine] || [])[t.preset] || engine(t);
 const T = () => dev.tracks[dev.sel];
 const engine = (t) => dev.info.engines[t.engine] || "";
 const isDrum = (t) => engine(t) === "DRUM";
@@ -225,7 +242,7 @@ function disconnect(msg, keep = false) {
   const d = dev; dev = null; wanted = keep;
   d.link.close(); d.input.onmidimessage = null;
   if (lock) { lock.release().catch(() => {}); lock = null; }
-  if ($("sheet").open) $("sheet").close();
+  for (const x of ["sheet", "sounds"]) if ($(x).open) $(x).close();
   setHint(msg || HINT); show();
 }
 function onState(e) {
@@ -288,7 +305,11 @@ function onPush(d, f) {
   if (d !== dev) return;
   try {
     const x = parse[f.cmd](f.a);
-    if (f.cmd === CMD.RELOAD) reload(d);
+    if (f.cmd === CMD.RELOAD) {
+      if (d.mine) d.mine = false;                      /* the user preset this page loaded */
+      else if (x.track === d.sel) d.tracks[x.track].user = "";   /* a sound loaded on the FM-1 (it does not send a user preset's name) */
+      reload(d);
+    }
     else if (f.cmd === CMD.STEP_CHANGED) fetchStep(x.track, x.index);
     else if (f.cmd === CMD.TRACK_CHANGED || (f.cmd === CMD.CHANGED && x.scope === 0)) {
       const t = d.tracks[x.track ?? d.sel];
@@ -315,7 +336,7 @@ function show() {
 function draw() {
   const t = T(), drum = isDrum(t);
   document.documentElement.style.setProperty("--c", COL[dev.sel]);
-  $("tname").textContent = `${dev.sel + 1}  ${dev.names[t.engine][t.preset] || engine(t)}`;
+  $("tname").textContent = `${dev.sel + 1}  ${soundName(t)}`;
   $("tinfo").textContent = (demo ? "Demo · " : "") + `${engine(t)} · ${t.len} steps`;
   for (const b of $("nav").children) press(b, b.dataset.view === view);
   trackBtns.forEach((b, i) => {
@@ -324,12 +345,14 @@ function draw() {
   });
   pageBtns.forEach((b, i) => { press(b, i === ui.page); b.style.opacity = i * 16 < t.len || i === ui.page ? 1 : .45; });
   lenSel.replaceChildren(...[...new Set([16, 32, 48, 64, t.len])].sort((a, b) => a - b).map((n) => el("option", { value: n, textContent: `${n} steps`, selected: n === t.len })));
+  $("sound").setAttribute("aria-label", `Track ${dev.sel + 1}, ${soundName(t)}. Choose a sound`);
+  if ($("sounds").open) drawSounds();
   $("lanes").hidden = !drum; $("keys").hidden = drum;
   laneBtns.forEach((b, l) => press(b, l === ui.lane));
   keyBtns.forEach((b, k) => { const n = (ui.oct + 1) * 12 + k; press(b, n === ui.note); b.textContent = noteName(n); });
   for (let k = 0; k < 16; k++) drawStep(ui.page * 16 + k);
   dev.tracks.forEach((x, i) => {
-    const s = strips[i]; s.name.textContent = `${i + 1}  ${dev.names[x.engine][x.preset] || engine(x)}`; s.eng.textContent = engine(x);
+    const s = strips[i]; s.name.textContent = `${i + 1}  ${soundName(x)}`; s.eng.textContent = engine(x);
     if (!s.drag) s.level.value = x.level; press(s.mute, x.mute);
   });
 }
@@ -376,14 +399,15 @@ const cells = Array.from({ length: 16 }, (_, k) => {
   b.onkeydown = (e) => { if (e.repeat) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); tap(at()); } else if (e.key === "e") hold(at()); };
   $("grid").append(b); return b;
 });
+async function selectTrack(i) {
+  if (i === dev.sel) return;
+  dev.sel = i; dev.load++; ui.page = Math.min(ui.page, Math.ceil(T().len / 16) - 1); ui.eng = T().user ? -1 : T().engine; draw();
+  const d = dev, a = await ask(req.track(i));           /* (no key: its place among queued sound loads matters) */
+  if (a && d === dev && d.sel === i) loadSteps();
+}
 const trackBtns = COL.map((c, i) => {
   const b = el("button", {}, String(i + 1), el("small")); b.style.setProperty("--tc", c);
-  b.onclick = async () => {
-    if (i === dev.sel) return;
-    dev.sel = i; dev.load++; ui.page = Math.min(ui.page, Math.ceil(T().len / 16) - 1); draw();
-    const d = dev, a = await ask(req.track(i), { key: "track" });
-    if (a && d === dev && d.sel === i) loadSteps();
-  };
+  b.onclick = () => selectTrack(i);
   $("tracks").append(b); return b;
 });
 const pageBtns = [0, 1, 2, 3].map((p) => {
@@ -426,6 +450,55 @@ const strips = COL.map((c, i) => {
   $("mix").append(box); return o;
 });
 for (const b of $("nav").children) b.onclick = () => { view = b.dataset.view; show(); };
+
+/* ---- sounds: the engines in the FM-1's order, their presets, then the user's own ---- */
+const ABOUT = { ANALOG: "Classic analog synth", FM6: "Six-operator FM, DX style", PHASE: "Phase distortion synth", LOFI: "Chip and game sounds",
+  SAMPLE: "Piano, flute, sax and your samples", VOICE: "Choirs and talking synths", TRIO: "Three-voice retro synth", WHEEL: "Tonewheel organ",
+  GRAIN: "Grain clouds and textures", PHYS: "Struck, plucked and bowed", NOISE: "Wind, rain and noise", SLICE: "Chopped-up loops",
+  DRUM: "Drum kits", LADDER: "Moog-style bass and lead", P5: "Prophet-style poly synth" };
+const strkBtns = COL.map((c, i) => { const b = el("button", { textContent: i + 1 }); b.style.setProperty("--tc", c); b.setAttribute("aria-label", `Track ${i + 1}`); b.onclick = () => selectTrack(i); $("strk").append(b); return b; });
+async function openSounds() {
+  const d = dev; ui.eng = T().user ? -1 : T().engine;
+  $("sounds").showModal(); drawSounds();
+  try { const all = await bank.list((r, o) => d.link.request(r, o)); d.bank = all.slots.filter((x) => x.used); } catch { d.bank = d.bank || []; }
+  if (d === dev && $("sounds").open) drawSounds();
+}
+async function pickEngine(e) {
+  const d = dev; ui.eng = e; drawSounds(); $("list").scrollTop = 0;
+  if (e < 0 || d.names[e]) return;
+  const a = await ask(req.names(e));
+  if (a && d === dev) { d.names[e] = parse[CMD.NAMES](a).names; if ($("sounds").open) drawSounds(); }
+}
+/* TRACK first: the load goes to the selected track, and the FM-1 may have moved on */
+async function loadSound(e, k, name) {
+  const d = dev, tr = d.sel, x = d.tracks[tr], run = x.run = (x.run || 0) + 1;
+  if (e < 0) x.user = name; else { x.user = ""; x.engine = e; x.preset = k; }
+  draw();
+  ask(req.track(tr));
+  let done;
+  if (e < 0) { d.mine = true; const a = await ask(req.upLoad(k), { timeout: 1000 }); done = a && !parse[CMD.UP_LOAD](a).rc; if (!done) { d.mine = false; if (a) toast("That sound couldn't be loaded."); } }
+  else done = await ask(req.preset(e, k), { key: "sound" + tr });
+  if (d !== dev || x.run !== run) return;
+  if (!done) x.user = "";
+  reload(d);                                            /* what the FM-1 holds now */
+  if (done && !d.told) { d.told = true; toast("Your steps stay. To get the old sound back, hold SAVE on the FM-1."); }
+}
+function drawSounds() {
+  const t = T(), mine = dev.bank || [], e = ui.eng;
+  strkBtns.forEach((b, i) => press(b, i === dev.sel));
+  const chip = (id, name) => { const b = el("button", { textContent: name }); press(b, id === e); b.onclick = () => pickEngine(id); return b; };
+  $("engs").replaceChildren(...engineOrder(dev.info.engines).map((i) => chip(i, dev.info.engines[i])), chip(-1, "My sounds"));
+  $("about").textContent = e < 0 ? "Sounds you saved on the FM-1" : ABOUT[dev.info.engines[e]] || "";
+  const item = (name, on, go) => { const b = el("button", { textContent: name }); press(b, on); b.onclick = go; return b; };
+  const names = dev.names[e];
+  $("list").replaceChildren(...(e < 0
+    ? mine.length ? mine.map((m) => item(m.name, t.user === m.name, () => loadSound(-1, m.slot, m.name))) : [el("p", { textContent: "Nothing here yet. Save a sound on the FM-1 and it will show up here." })]
+    : !names ? [el("p", { textContent: "Reading…" })]
+    : names.map((n, k) => [n, k]).filter(([, k]) => aliasOf(names, k) === k).map(([n, k]) => item(n, !t.user && t.engine === e && t.preset === k, () => loadSound(e, k, n)))));
+}
+$("sound").onclick = openSounds;
+$("sndone").onclick = () => $("sounds").close();
+$("sounds").onclick = (e) => { if (e.target === $("sounds")) $("sounds").close(); };
 
 /* the held step */
 const S = () => T().steps[ui.sheet];
