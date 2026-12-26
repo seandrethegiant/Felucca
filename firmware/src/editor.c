@@ -18,7 +18,8 @@ enum { ED_INFO = 1, ED_GET, ED_SET, ED_DUMP, ED_DESC, ED_STEP_GET, ED_STEP_SET, 
        ED_TRACK, ED_TRACK_MIX, ED_TRACK_DUMP, ED_TRACK_STEP,                    /* v3: tracks */
        ED_TRACK_PARAM, ED_TRACK_CHANGED, ED_SONG,
        ED_UI_STATE, ED_UI_SET, ED_UI_PALETTES, ED_FAV_GET, ED_FAV_SET,
-       ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT };                              /* v6: song chain */
+       ED_MOTION = 64, ED_BACKUP_LIST, ED_BACKUP_GET, ED_BACKUP_PUT,
+       ED_TRANSPORT = 96, ED_PLAYHEAD };                                        /* this fork: the touch page */                              /* v6: song chain */
 
 static uint8_t ed_out[664] __attribute__((section(".pool")));   /* (MOTION op 8: 128 records and their kinds, 653 bytes) */
 static uint32_t ed_n;
@@ -138,6 +139,8 @@ static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
 static struct {
     uint8_t on, eng, preset, sel;
     uint8_t v4;                                          /* WATCH bit 1: TRACK_CHANGED pushes too */
+    uint8_t rem;                                         /* WATCH bit 2: PLAYHEAD pushes, the page may play (remote.c) */
+    uint8_t ph[2u + NTRK];                               /* the PLAYHEAD the page knows */
     uint32_t pos, last_ms, run_ms, resets;
     int16_t v[ED_NV];                                    /* TSEL->p[], then song.g[] */
     uint16_t t[ED_NV];                                   /* ms (low 16 bits) of the last push */
@@ -204,6 +207,16 @@ static void ed_known(uint32_t k, uint32_t id)            /* the editor's own cha
             ed_w.tv[k * 3u + j] = trk[k].p[id];
 }
 
+/* the transport: flags (bit 0 playing, 1 a song's sections, 2 counting in, 3 an external clock drives it), the armed
+ * tracks, each track's step */
+static void ed_transport(uint8_t *x)
+{
+    uint32_t i, on = song.playing != 0;
+    x[0] = (uint8_t)(on | (chain_busy() ? 2u : 0u) | (seq_counting() ? 4u : 0u) | (song.g[G_CLOCK] ? 8u : 0u));
+    x[1] = song.rec & ((1u << NTRK) - 1u);
+    for (i = 0; i < NTRK; i++)
+        x[2u + i] = (uint8_t)(on ? trk[i].seq_idx % NSTEP : 0u);
+}
 static void ed_sync(void)                                /* main loop */
 {
     uint32_t i, n = 0, now = fm1_ms;
@@ -212,7 +225,19 @@ static void ed_sync(void)                                /* main loop */
     ed_w.run_ms = now;
     if (!usb.config || usb.resets != ed_w.resets || now - ed_w.last_ms > 3000u) {
         ed_w.on = 0;                                     /* no host, USB reset, or 3 s without a request */
+        rem_on = 0;
         return;
+    }
+    if (ed_w.rem && ed_room()) {
+        uint8_t x[2u + NTRK];
+        ed_transport(x);
+        if (memcmp(x, ed_w.ph, sizeof x)) {
+            memcpy(ed_w.ph, x, sizeof x);
+            ed_begin(ED_PLAYHEAD);
+            for (i = 0; i < sizeof x; i++)
+                ed_b(x[i]);
+            ed_send();
+        }
     }
     if (sync_reload || ed_eng(TSEL) != ed_w.eng || TSEL->preset != ed_w.preset || song.sel != ed_w.sel) {
         if (!ed_room())
@@ -407,6 +432,8 @@ static int ed_args_ok(uint32_t cmd, const uint8_t *a, uint32_t n)
                                                                  * condition (1.5.5) */
     case ED_TRACK:
         return n <= 1u;
+    case ED_TRANSPORT:
+        return (n == 1u && a[0] <= 2u) || (n == 3u && a[0] == 3u && a[1] < NTRK && a[2] <= 1u);
     case ED_TRACK_MIX:
         return n == 1u || n == 4u;
     case ED_TRACK_STEP:
@@ -777,7 +804,35 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         else if (keep && ed_w.v4 && !v4was)
             for (i = 0; i < ED_NT; i++)                    /* TRACK_CHANGED newly asked for: from the mix as it is */
                 ed_w.tv[i] = trk[i / 3u].p[ED_TIDS[i % 3u]];
-        ed_b(ed_w.on | ed_w.v4 << 1);
+        ed_w.rem = (uint8_t)(ed_w.on && (a[0] & 4u));    /* (this fork) older firmware answers without the bit */
+        if (ed_w.rem)
+            memset(ed_w.ph, 0xFF, sizeof ed_w.ph);       /* the state goes out at once */
+        rem_on = ed_w.rem;
+        ed_b(ed_w.on | ed_w.v4 << 1 | ed_w.rem << 2);
+        break;
+    }
+    case ED_TRANSPORT: {                                 /* op 0 query, 1 play, 2 stop, 3 track on -> op, rc, the state */
+        uint8_t x[2u + NTRK];
+        uint32_t rc = 0;
+        if (a[0] == 1u) {
+            if (song.g[G_CLOCK])
+                rc = 1;                                  /* an external clock starts it */
+            else if (!song.playing && !chain_busy() && !seq_counting())
+                transport_req = 1;
+        } else if (a[0] == 2u)
+            transport_req = 2;
+        else if (a[0] == 3u) {
+            if (chain_busy())
+                rc = 2;                                  /* (as REC on the device: STOP TO RECORD) */
+            else
+                song.rec = (uint8_t)((song.rec & ~(1u << a[1])) | (uint32_t)a[2] << a[1]);
+            ui.force = 1;
+        }
+        ed_transport(x);
+        ed_b(a[0]);
+        ed_b(rc);
+        for (i = 0; i < sizeof x; i++)
+            ed_b(x[i]);
         break;
     }
     case ED_PING:

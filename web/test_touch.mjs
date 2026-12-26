@@ -23,7 +23,7 @@ const html = readFileSync(out, "utf8");
 /* ---- edits ---- */
 const cut = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b));
 const M = vm.runInNewContext(cut(html, "/*PROTO-BEGIN*/", "/*TOUCH-END*/") +
-  "\n;({emptyStep,setLane,setLaneAcc,setNote,moveNotes,laneOn,laneAcc,noteOn,writeStep,readStep})", { setTimeout, clearTimeout, console });
+  "\n;({emptyStep,setLane,setLaneAcc,setNote,moveNotes,toggleNote,noteLen,lenEdits,noteStart,laneOn,laneAcc,noteOn,writeStep,readStep})", { setTimeout, clearTimeout, console });
 {
   const e = M.emptyStep({ nudge: 8, cond: 0 });
   const k = M.setLane(e, 0, true);
@@ -39,6 +39,16 @@ const M = vm.runInNewContext(cut(html, "/*PROTO-BEGIN*/", "/*TOUCH-END*/") +
   const x = { ...k, nudge: 3, cond: 4 };
   ok(M.writeStep(0, 0, x)[1].slice(-2).join() === "3,4", "nudge and condition go back as they came");
   ok(M.emptyStep(x).nudge === 8 && M.emptyStep(x).cond === 0, "a cleared step has neither");
+}
+{
+  const st = () => Array.from({ length: 16 }, () => M.emptyStep()), on = (s, l) => l.forEach(([k, x]) => { s[k] = x; });
+  let s = st(); s[0] = M.setNote(s[0], 60); on(s, M.lenEdits(s, 0, 16, 4));
+  ok(M.noteLen(s, 0, 16) === 4 && M.noteStart(s, 3) === 0 && M.noteStart(s, 4) === -1, "a note four steps long");
+  on(s, M.lenEdits(s, 0, 16, 2)); ok(M.noteLen(s, 0, 16) === 2 && s[2].time === 2, "shorter again: rests after it");
+  s[5] = M.setNote(s[5], 62); on(s, M.lenEdits(s, 0, 16, 12)); ok(M.noteLen(s, 0, 16) === 5 && s[5].notes[0] === 62, "longer stops at the next note");
+  s = st(); s[14] = M.setNote(s[14], 60); on(s, M.lenEdits(s, 14, 16, 9)); ok(M.noteLen(s, 14, 16) === 2, "and at the pattern's end");
+  let c = M.emptyStep(); for (const n of [60, 64, 67, 71]) c = M.toggleNote(c, n);
+  ok(c.n === 4 && M.toggleNote(c, 74) === null && M.toggleNote(c, 64).n === 3 && M.toggleNote(c, 74, true).n === 1, "chords: four at most, one on a mono track");
 }
 
 /* ---- the page against the firmware ---- */
@@ -102,11 +112,11 @@ else {
   await pg.locator("#keys button", { hasText: /^E4$/ }).tap(); await cell(2).tap();
   await till(async () => { const g = await get(1, 1); return g[0] === 1 && g[1] === 64 && g[2] === 0; }, "a note on the LADDER track");
   await shot("notes");
-  await pg.selectOption("select", "32");
+  await pg.selectOption("#pages select", "32");
   await till(async () => /32 steps/.test(await pg.locator("#tinfo").textContent()), "the pattern length");
   await say("s 2"); await pass();
   await till(async () => (await pg.locator("#tracks button").nth(2).getAttribute("aria-pressed")) === "true", "another track picked on the FM-1: the page follows");
-  await pg.locator("#nav button").nth(1).tap();
+  await pg.locator("#nav button").nth(3).tap();
   await pg.locator("#mix input").nth(1).fill("40"); await pg.locator("#mix button").nth(3).tap();
   await say("l 0 25"); await say("u 2 1"); await pass(); await pg.waitForTimeout(60); await pass();
   await till(async () => await pg.locator("#mix input").nth(0).inputValue() === "25" && await pg.locator("#mix button").nth(2).getAttribute("aria-pressed") === "true"
@@ -118,6 +128,64 @@ else {
     Math.min(...[...document.querySelectorAll("#grid button")].map((x) => Math.min(x.offsetWidth, x.offsetHeight)))]);
   ok(over[0] <= 0 && over[1] <= 0 && over[2] >= 44, "sideways: nothing cut off, steps at least 44 px", over);
   await pg.setViewportSize({ width: 384, height: 730 });
+  /* play, record, roll, FX */
+  const X = async () => (await say("x")).split(" ").map(Number), run = async (ms) => pg.evaluate((h) => window.fwPush(h), await say("p " + ms));
+  await pg.tap("#play");
+  await till(async () => { await run(40); return (await X())[0] === 1 && await pg.locator("#play").getAttribute("aria-label") === "Stop"; }, "play starts the FM-1");
+  const seen = new Set(); for (let i = 0; i < 6; i++) { await run(125); seen.add(await pg.evaluate(() => dev.tp.at[0])); }
+  ok(seen.size > 3 && await pg.locator("#grid .now").count() === 1, "the playhead moves", [...seen]);
+  await shot("playing");
+  await pg.tap("#play"); await till(async () => { await run(20); return (await X())[0] === 0; }, "and stops it");
+  await pg.locator("#tracks button").nth(1).tap(); await pg.waitForTimeout(400);
+  await pg.tap("#rec");
+  await till(async () => { await run(20); const x = await X(); return x[0] === 1 && x[1] === 2; }, "record arms the track and plays");
+  const key = pg.locator("#keys button", { hasText: /^C4$/ }), before2 = await pg.evaluate(() => dev.tracks[1].steps.filter((s) => s.time === 0).length);
+  await key.dispatchEvent("pointerdown", { button: 0, pointerId: 5 }); await run(200);
+  ok((await X())[3] === 1, "a key held on the page is held on the FM-1");
+  await key.dispatchEvent("pointerup", { button: 0, pointerId: 5 }); await run(200);
+  ok((await X())[3] === 0, "and let go");
+  await till(async () => { await run(20); return await pg.evaluate(() => dev.tracks[1].steps.filter((s) => s && s.time === 0 && s.notes.includes(60)).length) > 0; }, "it was recorded, and the page shows it");
+  ok(before2 === 1, "one note was there before", before2);
+  await pg.tap("#play"); await run(20); await pg.tap("#rec"); await run(20); await pg.waitForTimeout(100);
+  await pg.tap("#play"); await run(20); // (record started it again: stop)
+  await say("p 5");
+  await pg.evaluate(async () => { await transport(2); await transport(3, 1, 0); }); await run(20);
+  ok((await X()).slice(0, 2).join() === "0,0", "stopped and disarmed");
+  await pg.locator("#nav button").nth(1).tap(); await pg.waitForTimeout(150);
+  const at = async (step, note) => { const g = await pg.locator("#rgrid").boundingBox(); return pg.evaluate(([gx, gy, s, n]) => { const cw = parseFloat(document.querySelector("#rgrid").style.width) / dev.tracks[dev.sel].len; return [gx + (s + .4) * cw, gy + (127 - n + .5) * 28]; }, [g.x, g.y, step, note]); };
+  await pg.evaluate(() => { document.querySelector("#roll").scrollLeft = 0; });
+  await pg.touchscreen.tap(...await at(4, 62)); await pg.touchscreen.tap(...await at(4, 65));
+  await till(async () => { const g = await get(1, 4); return g[0] === 1 && g[1] === 65; }, "roll: a mono sound keeps one note a step");
+  await say("v 1 0"); await run(40); await pg.waitForFunction(() => dev.tracks[1].voice === 0);
+  await pg.touchscreen.tap(...await at(4, 62));
+  await till(async () => (await get(1, 4))[0] === 2, "a poly one takes a chord");
+  const grip = pg.locator('.grip[data-i="4"]').first(), gb = await grip.boundingBox(), cw = await pg.evaluate(() => parseFloat(document.querySelector("#rgrid").style.width) / dev.tracks[1].len);
+  await pg.mouse.move(gb.x + 8, gb.y + 10); await pg.mouse.down(); await pg.mouse.move(gb.x + 13 + cw * 2, gb.y + 10, { steps: 6 }); await pg.mouse.up();
+  await till(async () => (await get(1, 5))[2] === 1 && (await get(1, 6))[2] === 1 && (await get(1, 7))[2] !== 1, "dragging its end holds it over two more steps");
+  await shot("roll");
+  await pg.touchscreen.tap(...await at(6, 65)); await pg.touchscreen.tap(...await at(5, 62));
+  await till(async () => (await get(1, 4))[2] === 2 && (await get(1, 5))[2] === 2, "tapping along the notes takes them out, ties too");
+  await pg.locator("#tracks button").nth(0).tap(); await pg.waitForTimeout(500);
+  const db = await pg.locator("#rgrid").boundingBox(), drh = db.height / 8;
+  await pg.touchscreen.tap(db.x + cw * 1.5, db.y + drh * 1.5);
+  await till(async () => (await get(0, 1))[4] === 2, "a drum track's roll is its eight lanes"); await shot("roll-drum");
+  await pg.touchscreen.tap(db.x + cw * 1.5, db.y + drh * 1.5);
+  await pg.locator("#nav button").nth(2).tap();
+  const fz = pg.locator("#fx button", { hasText: "Freeze" }), tp = pg.locator("#fx button", { hasText: "Tape stop" });
+  await fz.dispatchEvent("pointerdown", { button: 0, pointerId: 7 }); await tp.dispatchEvent("pointerdown", { button: 0, pointerId: 8 }); await run(20);
+  ok((await X())[2] === (1 << 7 | 1 << 6), "two effects held at once"); await shot("fx");
+  await fz.dispatchEvent("pointerup", { button: 0, pointerId: 7 }); await tp.dispatchEvent("pointerup", { button: 0, pointerId: 8 }); await run(20);
+  ok((await X())[2] === 0, "and let go");
+  await fz.dispatchEvent("pointerdown", { button: 0, pointerId: 7 }); await run(20);
+  await pg.evaluate(() => dispatchEvent(new Event("blur"))); await run(20);
+  ok((await X())[2] === 0, "leaving the page lets go");
+  await say("m a43c7f"); await say("m a1" + "3c64"); await run(10); await say("p 4000");
+  ok((await X())[3] === 0 && (await X())[2] === 0, "a page that vanished cannot leave a note hanging");
+  await pg.evaluate(() => { dev.stale = true; });      /* (the FM-1's clock jumped, the page's did not) */
+  await pg.waitForFunction(() => !dev.stale); await pg.waitForTimeout(400); await say("l 0 26"); await run(60);
+  await till(() => pg.evaluate(() => dev.tracks[0].level === 26), "and the link recovers"); await say("l 0 25"); await run(60);
+  await pg.setViewportSize({ width: 780, height: 360 }); await shot("fx-wide"); await pg.locator("#nav button").nth(1).tap(); await pg.waitForTimeout(150); await shot("roll-wide"); await pg.setViewportSize({ width: 384, height: 730 });
+  await pg.locator("#nav button").nth(0).tap(); await pg.waitForTimeout(300);
   /* sounds */
   const has = async (t) => (await say("P " + t)).split(" ").map(Number), before = (await get(0, 0)).join();
   await say("s 1"); await say("U 3"); await say("s 0"); await pass(); await pg.waitForTimeout(300);

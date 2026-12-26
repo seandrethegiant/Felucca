@@ -1313,6 +1313,7 @@ static track_t *midi_track(uint32_t ch)
 }
 
 #include "midi_control.c"
+#include "remote.c"
 #include "midi_clock.c"
 
 /* the count-in: its first beat now (accented) */
@@ -1465,6 +1466,8 @@ static void events_block(uint32_t n)
         t->aholdp = t->p[P_AHOLD];
     }
     keyboard_block();
+    if (rem_was != rem_on)
+        rem_block();
     if (kt_seq != kt_done)
         kt_block();
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */
@@ -1480,6 +1483,9 @@ static void events_block(uint32_t n)
                 else
                     midi_clock_transport(status, ms);
             }
+        } else if (st == 0xA0u) {
+            if (rem_on && source == 1u)
+                rem_event(ch, d1, d2);              /* the touch page's notes and FX (remote.c) */
         } else
             midi_event(st, ch, d1, d2);
     }

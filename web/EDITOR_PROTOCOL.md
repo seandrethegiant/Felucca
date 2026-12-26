@@ -1248,3 +1248,17 @@ device gone at ~0.3 s, the MIDI port gone at ~0.57 s and back at ~1.15 s; ON -> 
 at ~0.6 s while the MIDI port was not seen to disappear at all (so do not wait for a disconnect event: after
 a real change, wait ~1.5 s and open again). What the editor sends in that window is lost, `WATCH` ends with the
 bus reset (send `INFO` and `WATCH` again after reconnecting), and a backup in progress answers rc 5 (stale).
+
+## This fork: TRANSPORT, PLAYHEAD and playing from a touch page (96, 97)
+
+`WATCH 7` (bit 2) asks for it; firmware that has it answers 7, older firmware 3. Upstream's numbers end at 81.
+
+| cmd | Request args | Reply args |
+| --- | --- | --- |
+| 96 TRANSPORT | op 0 query; op 1 play (the pattern, from the top; the count-in first when a track is armed); op 2 stop; op 3, track, on: arm the track for recording | op, rc (0 ok, 1 an external clock is set, 2 a song plays), then the state as PLAYHEAD |
+| 97 PLAYHEAD (push) | - | flags (1 playing, 2 a song, 4 counting in, 8 external clock), armed tracks (bit per track), each track's step 0..63 |
+
+Notes and effects are short messages, not SysEx: Poly Pressure on the USB port, read only while WATCH bit 2 is on
+(`firmware/src/remote.c`). Channel 1..4: a note of that track, value = velocity, 0 lets go; an armed, playing track records
+it. Channel 5: number = the effect (`perform.c` PF_*: REPEAT 1/8 1/16 1/32, REVERSE, LPF, HPF, TAPE STOP, FREEZE, OCT UP,
+OCT DN, FLANGER, PHASER, REV THROW, ECHO THROW, mute 1..4), value 0 lets go. All of it is let go when watching ends.

@@ -27,5 +27,12 @@ full framebuffer to send, and a 240x240 picture is a poor touch surface.
 - Chrome on Android or a computer, https or localhost. No Web MIDI: say so. A demo without the hardware.
 - Built by `make_site.py` to `webapp/touch/`; the protocol comes from `editor.html`, not a copy.
 
+**Stage 2 (2026-12-26)**, with a firmware update (TRANSPORT 96, PLAYHEAD 97, `remote.c`; EDITOR_PROTOCOL.md, the end)
+- Play / stop, record (arms the track and plays), the playhead, keys and drum buttons that sound and record, 14 FX pads
+  held or latched. Notes and FX are short MIDI messages straight to the audio interrupt; let go when the page is gone.
+- Piano roll (works on older firmware too): tap adds or removes, a note's end drags its length (TIE steps), chords of four;
+  a DRUM track shows its eight lanes.
+- Stage 3, recorded FX, is still open.
+
 **Tests.** `web/test_touch.mjs`: the edit rules, and the page in a browser against the real C handler
 (`tests/touch_bridge.c`). Not covered: a real FM-1 on a real phone.
